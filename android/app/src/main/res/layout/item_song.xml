@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingLeft="14dp" android:paddingRight="14dp"
+    android:paddingTop="8dp" android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/rowArt"
+        android:layout_width="46dp" android:layout_height="46dp"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/album_art"/>
+
+    <LinearLayout
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginLeft="12dp" android:layout_marginRight="8dp">
+        <TextView
+            android:id="@+id/rowTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="?attr/mzTextMain" android:textSize="15sp"
+            android:maxLines="1" android:ellipsize="end"/>
+        <TextView
+            android:id="@+id/rowSub"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="?attr/mzTextSub" android:textSize="12sp"
+            android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/rowBadge"
+        android:layout_width="18dp" android:layout_height="18dp"
+        android:src="@drawable/ic_heart"
+        android:tint="?attr/mzPrimary"
+        android:contentDescription="@string/favorites"
+        android:visibility="gone"/>
+</LinearLayout>

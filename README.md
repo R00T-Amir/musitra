@@ -1,0 +1,37 @@
+# Mozitara 🎧
+
+**Offline music player — Tractor Ultras edition (Bayraqchilar).**
+Everything runs on your device. No internet permission, no accounts, no tracking.
+
+![Mozitara](assets/logo.png)
+
+## Features
+
+- **Library** — Songs, Albums, Artists, Genres, Folders, Favorites, Recent, Most Played
+- **Playlists** — unlimited local playlists; add via long-press anywhere
+- **Now Playing** — big album art, seek bar, shuffle & repeat (off / all / one), share, favorites
+- **Play queue** — reorder-free queue view: tap to jump, long-press to remove, "play next" from anywhere
+- **Professional equalizer** — device EQ bands with presets, **Bass Boost**, **Virtualizer**,
+  and **Audio Boost** (LoudnessEnhancer up to +6 dB) — effects apply to headphones, Bluetooth
+  and external speaker systems (effects chain attaches to the player's audio session)
+- **Live waveform visualizer** (optional, needs microphone permission, on-device only)
+- **Home-screen widgets** — three sizes: 1×1 (art + play), 4×1 (compact transport), 4×2 (full with progress)
+- **Sleep timer** — 15 / 30 / 45 / 60 / 90 minutes
+- **4 themes** — Ultras Red, Amber, AMOLED Black, Light
+- **Background playback** — foreground service with notification controls, lockscreen media session,
+  headset & Bluetooth buttons, audio-focus aware (pauses on navigation prompts, resumes after)
+- **Play stats** — favorites, recents and most-played are learned locally over time
+
+## Build
+
+```bash
+gradle -p android assembleRelease
+```
+
+Releases are built automatically by GitHub Actions on every tag (`v*`).
+
+## Tech
+
+Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
+
+Mozitara v1.0.0 · Built for Tractor Ultras — Bayraqchilar

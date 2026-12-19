@@ -1,0 +1,464 @@
+package ir.mozitara.player;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.MediaPlayer;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.MediaStore;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Foreground playback engine: queue, shuffle, repeat, audio focus, headset handling,
+ * lockscreen media session, notification controls, sleep timer, widget updates.
+ */
+public class PlayerService extends Service {
+
+    public static final String ACT_SET_QUEUE = "ir.mozitara.SET_QUEUE";
+    public static final String ACT_PLAY_INDEX = "ir.mozitara.PLAY_INDEX";
+    public static final String ACT_PLAY_PAUSE = "ir.mozitara.PLAY_PAUSE";
+    public static final String ACT_NEXT = "ir.mozitara.NEXT";
+    public static final String ACT_PREV = "ir.mozitara.PREV";
+    public static final String ACT_SEEK_TO = "ir.mozitara.SEEK_TO";
+    public static final String ACT_REPEAT = "ir.mozitara.REPEAT";
+    public static final String ACT_SHUFFLE = "ir.mozitara.SHUFFLE";
+    public static final String ACT_ADD_NEXT = "ir.mozitara.ADD_NEXT";
+    public static final String ACT_REMOVE = "ir.mozitara.REMOVE";
+    public static final String ACT_CLEAR = "ir.mozitara.CLEAR";
+    public static final String ACT_STOP = "ir.mozitara.STOP";
+    public static final String ACT_TIMER = "ir.mozitara.TIMER";
+    public static final String ACT_MEDIA_BUTTON = "ir.mozitara.MEDIA_BUTTON";
+    public static final String BCAST_STATE = "ir.mozitara.STATE";
+
+    private static final String CH = "playback";
+    private static final int NOTIF_ID = 7;
+
+    public static final class State {
+        public final List<Long> ids = new ArrayList<>();
+        public volatile int index = -1;
+        public volatile boolean playing;
+        public volatile int position, duration;
+        public volatile int repeat;          // 0 off, 1 all, 2 one
+        public volatile boolean shuffle;
+        public volatile long timerEnd;
+        public volatile int sessionId;
+
+        public long songId() { return index >= 0 && index < ids.size() ? ids.get(index) : -1; }
+        public MusicLibrary.Song song() { long id = songId(); return id < 0 ? null : MusicLibrary.byId(id); }
+        public String title() { MusicLibrary.Song s = song(); return s == null ? "Mozitara" : s.title; }
+        public String artist() { MusicLibrary.Song s = song(); return s == null ? "" : s.artist; }
+        public long albumId() { MusicLibrary.Song s = song(); return s == null ? -1 : s.albumId; }
+        public boolean hasQueue() { return !ids.isEmpty() && index >= 0; }
+    }
+
+    private static final State ST = new State();
+
+    public static State state() { return ST; }
+
+    private MediaPlayer mp;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final List<Long> order = new ArrayList<>();   // play order (indices into ST.ids)
+    private MediaSession session;
+    private boolean focusHeld;
+    private final BroadcastReceiver noisy = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { pause(true); }
+    };
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (mp != null && ST.playing) {
+                try { ST.position = mp.getCurrentPosition(); } catch (Exception ignored) {}
+                pushState();
+                pushPlaybackState();
+            }
+            if (ST.timerEnd > 0 && System.currentTimeMillis() >= ST.timerEnd) {
+                pause(true);
+                ST.timerEnd = 0;
+            }
+            ui.postDelayed(this, 500);
+        }
+    };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CH, "Playback", NotificationManager.IMPORTANCE_LOW);
+            ch.setShowBadge(false);
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+        }
+        registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+        session = new MediaSession(this, "Mozitara");
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { playPause(); }
+            @Override public void onPause() { playPause(); }
+            @Override public void onSkipToNext() { next(true); }
+            @Override public void onSkipToPrevious() { prev(); }
+            @Override public void onStop() { pause(true); }
+        });
+        ui.post(ticker);
+        if (!MusicLibrary.ready()) MusicLibrary.scan(this);
+    }
+
+    @Override
+    public int onStartCommand(Intent it, int flags, int id) {
+        String act = it == null || it.getAction() == null ? "" : it.getAction();
+        try {
+            switch (act) {
+                case ACT_SET_QUEUE: {
+                    long[] arr = it.getLongArrayExtra("ids");
+                    int idx = it.getIntExtra("index", 0);
+                    ST.ids.clear();
+                    for (long v : arr) ST.ids.add(v);
+                    rebuildOrder();
+                    if (ST.shuffle) shuffleFrom(idx); else ST.index = idx;
+                    startForeground(NOTIF_ID, notification());
+                    playCurrent();
+                    break;
+                }
+                case ACT_PLAY_INDEX:
+                    if (it.hasExtra("index")) {
+                        ST.index = it.getIntExtra("index", ST.index);
+                        startForeground(NOTIF_ID, notification());
+                        playCurrent();
+                    }
+                    break;
+                case ACT_PLAY_PAUSE:
+                    playPause();
+                    break;
+                case ACT_NEXT:
+                    next(true);
+                    break;
+                case ACT_PREV:
+                    prev();
+                    break;
+                case ACT_SEEK_TO:
+                    seek(it.getIntExtra("pos", 0));
+                    break;
+                case ACT_REPEAT:
+                    ST.repeat = (ST.repeat + 1) % 3;
+                    break;
+                case ACT_SHUFFLE:
+                    toggleShuffle();
+                    break;
+                case ACT_ADD_NEXT: {
+                    long sid = it.getLongExtra("id", -1);
+                    if (sid > 0) {
+                        int at = ST.index < 0 ? 0 : ST.index + 1;
+                        if (ST.ids.contains(sid)) ST.ids.remove(sid);
+                        ST.ids.add(Math.min(at, ST.ids.size()), sid);
+                        rebuildOrder();
+                    }
+                    break;
+                }
+                case ACT_REMOVE: {
+                    int at = it.getIntExtra("index", -1);
+                    if (at >= 0 && at < ST.ids.size()) {
+                        ST.ids.remove(at);
+                        rebuildOrder();
+                        if (at < ST.index) ST.index--;
+                        else if (at == ST.index) { if (!ST.ids.isEmpty()) { ST.index = Math.min(ST.index, ST.ids.size() - 1); playCurrent(); } else stopAll(); }
+                    }
+                    break;
+                }
+                case ACT_CLEAR:
+                    ST.ids.clear();
+                    ST.index = -1;
+                    stopAll();
+                    break;
+                case ACT_STOP:
+                    stopAll();
+                    stopSelf();
+                    return START_NOT_STICKY;
+                case ACT_TIMER: {
+                    int min = it.getIntExtra("minutes", 0);
+                    ST.timerEnd = min > 0 ? System.currentTimeMillis() + min * 60000L : 0;
+                    break;
+                }
+                case ACT_MEDIA_BUTTON:
+                    handleKey(it);
+                    break;
+                default:
+                    if (Widgets.W_PLAY.equals(act)) playPause();
+                    else if (Widgets.W_NEXT.equals(act)) next(true);
+                    else if (Widgets.W_PREV.equals(act)) prev();
+                    else if (Widgets.W_SHUFFLE.equals(act)) toggleShuffle();
+                    else if (Widgets.W_REPEAT.equals(act)) ST.repeat = (ST.repeat + 1) % 3;
+                    else if (Widgets.W_OPEN.equals(act)) {
+                        Intent open = new Intent(this, MainActivity.class);
+                        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(open);
+                    }
+                    break;
+            }
+        } catch (Exception ignored) {
+        }
+        pushState();
+        pushPlaybackState();
+        if (ST.ids.isEmpty() && !ST.playing) stopForeground(true);
+        return START_STICKY;
+    }
+
+    private void handleKey(Intent it) {
+        android.view.KeyEvent k = it.getParcelableExtra("event");
+        if (k == null || k.getAction() != android.view.KeyEvent.ACTION_DOWN) return;
+        switch (k.getKeyCode()) {
+            case android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: playPause(); break;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PLAY:
+                if (!ST.playing) playPause();
+                break;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PAUSE:
+                if (ST.playing) playPause();
+                break;
+            case android.view.KeyEvent.KEYCODE_MEDIA_NEXT: next(true); break;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS: prev(); break;
+            case android.view.KeyEvent.KEYCODE_MEDIA_STOP: pause(true); break;
+        }
+    }
+
+    /* ---------- playback core ---------- */
+
+    private void ensurePlayer() {
+        if (mp == null) {
+            mp = new MediaPlayer();
+            mp.setOnCompletionListener(x -> onTrackEnd());
+            mp.setOnErrorListener((x, what, extra) -> { next(true); return true; });
+        }
+    }
+
+    private void playCurrent() {
+        MusicLibrary.Song s = ST.song();
+        if (s == null) { stopAll(); return; }
+        try {
+            ensurePlayer();
+            mp.reset();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            android.net.Uri uri = android.content.ContentUris.withAppendedId(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, s.id);
+            mp.setDataSource(this, uri);
+            mp.prepare();
+            ST.duration = mp.getDuration();
+            ST.position = 0;
+            EqualizerManager.attach(this, mp.getAudioSessionId());
+            requestFocus();
+            mp.start();
+            ST.playing = true;
+            Store.bump(this, s.id);
+            session.setActive(true);
+            setMetadata(s);
+            startForeground(NOTIF_ID, notification());
+        } catch (Exception e) {
+            ST.playing = false;
+        }
+        pushState();
+        pushPlaybackState();
+        Widgets.updateAll(this);
+    }
+
+    private void onTrackEnd() {
+        if (ST.repeat == 2) { seek(0); resume(); return; }
+        boolean last = ST.index >= ST.ids.size() - 1;
+        if (ST.repeat == 1 || !last) next(false);
+        else { ST.playing = false; stopForeground(false); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTIF_ID, notification()); }
+        Widgets.updateAll(this);
+    }
+
+    private void playPause() {
+        if (!ST.hasQueue()) return;
+        if (ST.playing) pause(true); else resume();
+    }
+
+    private void resume() {
+        requestFocus();
+        try { mp.start(); ST.playing = true; } catch (Exception ignored) {}
+        pushState();
+        pushPlaybackState();
+        Widgets.updateAll(this);
+        startForeground(NOTIF_ID, notification());
+    }
+
+    private void pause(boolean persist) {
+        try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (Exception ignored) {}
+        ST.playing = false;
+        if (focusHeld) {
+            ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocus(null);
+            focusHeld = false;
+        }
+        pushState();
+        pushPlaybackState();
+        Widgets.updateAll(this);
+        startForeground(NOTIF_ID, notification());
+    }
+
+    private void next(boolean user) {
+        if (ST.ids.isEmpty()) return;
+        int n = order.indexOf(ST.index);
+        n = n < 0 || n + 1 >= order.size() ? 0 : n + 1;
+        ST.index = order.get(n);
+        playCurrent();
+    }
+
+    private void prev() {
+        if (ST.ids.isEmpty()) return;
+        if (ST.position > 3000) { seek(0); return; }
+        int n = order.indexOf(ST.index);
+        n = n <= 0 ? order.size() - 1 : n - 1;
+        ST.index = order.get(n);
+        playCurrent();
+    }
+
+    private void seek(int pos) {
+        try { if (mp != null) { mp.seekTo(pos); ST.position = pos; } } catch (Exception ignored) {}
+        pushState();
+        pushPlaybackState();
+    }
+
+    private void toggleShuffle() {
+        ST.shuffle = !ST.shuffle;
+        rebuildOrder();
+        if (ST.shuffle) {
+            long cur = ST.songId();
+            shuffleFrom(ST.ids.indexOf(cur) < 0 ? 0 : ST.ids.indexOf(cur));
+        } else if (ST.songId() >= 0) ST.index = ST.ids.indexOf(ST.songId());
+        pushState();
+    }
+
+    private void shuffleFrom(int startIdx) {
+        if (startIdx < 0 || startIdx >= ST.ids.size()) startIdx = 0;
+        List<Integer> rest = new ArrayList<>();
+        for (int i = 0; i < ST.ids.size(); i++) if (i != startIdx) rest.add(i);
+        Collections.shuffle(rest);
+        order.clear();
+        order.add(startIdx);
+        order.addAll(rest);
+        ST.index = startIdx;
+    }
+
+    private void rebuildOrder() {
+        order.clear();
+        for (int i = 0; i < ST.ids.size(); i++) order.add(i);
+    }
+
+    private void requestFocus() {
+        if (focusHeld) return;
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        focusHeld = am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+                == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    private void stopAll() {
+        pause(true);
+        stopForeground(true);
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(NOTIF_ID);
+    }
+
+    /* ---------- notification / session / broadcast ---------- */
+
+    private PendingIntent pi(String action) {
+        return PendingIntent.getService(this, action.hashCode(),
+                new Intent(this, PlayerService.class).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    public static PendingIntent widgetPI(Context c, String wAct) {
+        return PendingIntent.getService(c, wAct.hashCode(),
+                new Intent(c, PlayerService.class).setAction(wAct),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private Notification notification() {
+        MusicLibrary.Song s = ST.song();
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CH)
+                : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
+        b.setSmallIcon(R.drawable.ic_headphones)
+                .setContentTitle(s == null ? "Mozitara" : s.title)
+                .setContentText(s == null ? "" : s.artist)
+                .setOngoing(ST.playing)
+                .setContentIntent(PendingIntent.getActivity(this, 3,
+                        new Intent(this, NowPlayingActivity.class),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .setDeleteIntent(pi(ACT_STOP))
+                .addAction(new Notification.Action.Builder(null, "Prev", pi(ACT_PREV)).build())
+                .addAction(new Notification.Action.Builder(null,
+                        ST.playing ? "Pause" : "Play", pi(ACT_PLAY_PAUSE)).build())
+                .addAction(new Notification.Action.Builder(null, "Next", pi(ACT_NEXT)).build());
+        Bitmap art = s == null ? null : MusicLibrary.art(this, s.albumId, 320);
+        if (art != null) b.setLargeIcon(Util.rounded(art, 24));
+        return b.build();
+    }
+
+    private void setMetadata(MusicLibrary.Song s) {
+        try {
+            MediaMetadata.Builder mb = new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, s.title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, s.artist)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, s.album)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, ST.duration);
+            Bitmap art = MusicLibrary.art(this, s.albumId, 512);
+            if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            session.setMetadata(mb.build());
+        } catch (Exception ignored) {}
+    }
+
+    private void pushPlaybackState() {
+        try {
+            PlaybackState.Builder pb = new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                            | PlaybackState.ACTION_STOP | PlaybackState.ACTION_SEEK_TO)
+                    .setState(ST.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                            ST.position, ST.playing ? 1f : 0f);
+            session.setPlaybackState(pb.build());
+        } catch (Exception ignored) {}
+    }
+
+    private void pushState() {
+        Intent out = new Intent(BCAST_STATE);
+        long[] arr = new long[ST.ids.size()];
+        for (int i = 0; i < arr.length; i++) arr[i] = ST.ids.get(i);
+        out.putExtra("ids", arr);
+        out.putExtra("index", ST.index);
+        out.putExtra("playing", ST.playing);
+        out.putExtra("position", ST.position);
+        out.putExtra("duration", ST.duration);
+        out.putExtra("repeat", ST.repeat);
+        out.putExtra("shuffle", ST.shuffle);
+        out.putExtra("timerEnd", ST.timerEnd);
+        out.putExtra("session", EqualizerManager.currentSession());
+        sendBroadcast(out);
+    }
+
+    @Override
+    public void onDestroy() {
+        unregisterReceiver(noisy);
+        try { if (session != null) { session.release(); session = null; } } catch (Exception ignored) {}
+        try { if (mp != null) { mp.release(); mp = null; } } catch (Exception ignored) {}
+        EqualizerManager.release();
+        ui.removeCallbacks(ticker);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) { return null; }
+}

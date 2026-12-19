@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/bg_widget"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/wArt"
+            android:layout_width="74dp"
+            android:layout_height="74dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="@string/album_art"/>
+
+        <LinearLayout
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginLeft="12dp" android:layout_marginRight="6dp">
+            <TextView
+                android:id="@+id/wTitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/mz_widget_text"
+                android:textSize="16sp" android:textStyle="bold"
+                android:maxLines="1" android:ellipsize="marquee"
+                android:marqueeRepeatLimit="marquee_forever"/>
+            <TextView
+                android:id="@+id/wArtist"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/mz_widget_sub"
+                android:textSize="12sp"
+                android:maxLines="1" android:ellipsize="end"/>
+            <ProgressBar
+                android:id="@+id/wProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="10dp"
+                android:max="1000"
+                android:progress="0"/>
+            <TextView
+                android:id="@+id/wTime"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/mz_widget_sub"
+                android:textSize="10sp"
+                android:layout_marginTop="3dp"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_marginTop="6dp">
+        <ImageButton
+            android:id="@+id/wShuffle"
+            android:layout_width="38dp" android:layout_height="38dp"
+            android:background="@drawable/bg_widget_btn"
+            android:src="@drawable/ic_shuffle" android:tint="#FFFFFF"
+            android:contentDescription="@string/shuffle_desc"/>
+        <ImageButton
+            android:id="@+id/wPrev"
+            android:layout_width="38dp" android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_widget_btn"
+            android:src="@drawable/ic_prev" android:tint="#FFFFFF"
+            android:contentDescription="@string/prev_desc"/>
+        <ImageButton
+            android:id="@+id/wPlay"
+            android:layout_width="46dp" android:layout_height="46dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_widget_btn"
+            android:src="@drawable/ic_play" android:tint="#FFFFFF"
+            android:contentDescription="@string/play_pause"/>
+        <ImageButton
+            android:id="@+id/wNext"
+            android:layout_width="38dp" android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_widget_btn"
+            android:src="@drawable/ic_next" android:tint="#FFFFFF"
+            android:contentDescription="@string/next_desc"/>
+        <ImageButton
+            android:id="@+id/wRepeat"
+            android:layout_width="38dp" android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
+            android:background="@drawable/bg_widget_btn"
+            android:src="@drawable/ic_repeat" android:tint="#FFFFFF"
+            android:contentDescription="@string/repeat_desc"/>
+    </LinearLayout>
+</LinearLayout>

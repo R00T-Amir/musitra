@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ultras Red — dark -->
+    <style name="Theme.Mozitara.Ultras" parent="android:Theme.Material.NoActionBar">
+        <item name="mzBg">#121114</item>
+        <item name="mzSurface">#1C1A1E</item>
+        <item name="mzPrimary">#E0102C</item>
+        <item name="mzTextMain">#F5F2F3</item>
+        <item name="mzTextSub">#9B9AA0</item>
+        <item name="mzDivider">#26242A</item>
+        <item name="mzChipOn">#E0102C</item>
+        <item name="mzChipOff">#9B9AA0</item>
+        <item name="android:windowBackground">#121114</item>
+        <item name="android:statusBarColor">#121114</item>
+        <item name="android:navigationBarColor">#121114</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Ultras Amber — dark -->
+    <style name="Theme.Mozitara.Amber" parent="android:Theme.Material.NoActionBar">
+        <item name="mzBg">#131014</item>
+        <item name="mzSurface">#1D191C</item>
+        <item name="mzPrimary">#FFB300</item>
+        <item name="mzTextMain">#F7F3F0</item>
+        <item name="mzTextSub">#A39C9B</item>
+        <item name="mzDivider">#292328</item>
+        <item name="mzChipOn">#FFB300</item>
+        <item name="mzChipOff">#A39C9B</item>
+        <item name="android:windowBackground">#131014</item>
+        <item name="android:statusBarColor">#131014</item>
+        <item name="android:navigationBarColor">#131014</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- AMOLED black -->
+    <style name="Theme.Mozitara.Amoled" parent="android:Theme.Material.NoActionBar">
+        <item name="mzBg">#000000</item>
+        <item name="mzSurface">#0D0D0F</item>
+        <item name="mzPrimary">#E0102C</item>
+        <item name="mzTextMain">#F2F2F2</item>
+        <item name="mzTextSub">#8A8A8E</item>
+        <item name="mzDivider">#1C1C20</item>
+        <item name="mzChipOn">#E0102C</item>
+        <item name="mzChipOff">#8A8A8E</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Light -->
+    <style name="Theme.Mozitara.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="mzBg">#F6F5F7</item>
+        <item name="mzSurface">#FFFFFF</item>
+        <item name="mzPrimary">#C01028</item>
+        <item name="mzTextMain">#17141A</item>
+        <item name="mzTextSub">#6E6A75</item>
+        <item name="mzDivider">#E4E2E8</item>
+        <item name="mzChipOn">#C01028</item>
+        <item name="mzChipOff">#6E6A75</item>
+        <item name="android:windowBackground">#F6F5F7</item>
+        <item name="android:statusBarColor">#F6F5F7</item>
+        <item name="android:navigationBarColor">#F6F5F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

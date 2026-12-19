@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget">
+
+    <ImageView
+        android:id="@+id/wArt"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/album_art"/>
+
+    <ImageView
+        android:id="@+id/wPlay"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_widget_btn"
+        android:padding="5dp"
+        android:src="@drawable/ic_play"
+        android:tint="#FFFFFF"
+        android:contentDescription="@string/play_pause"/>
+</FrameLayout>

@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ir.mozitara.player'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "ir.mozitara.player"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        ciRelease {
+            if (project.hasProperty('MZ_KEYSTORE_FILE')) {
+                storeFile file(project.property('MZ_KEYSTORE_FILE'))
+                storePassword project.property('MZ_KEYSTORE_PASS')
+                keyAlias 'mozitara'
+                keyPassword project.property('MZ_KEYSTORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (project.hasProperty('MZ_KEYSTORE_FILE')) {
+                signingConfig signingConfigs.ciRelease
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+        debug {
+            applicationIdSuffix ""
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

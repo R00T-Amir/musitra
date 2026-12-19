@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="mzBg" format="color"/>
+    <attr name="mzSurface" format="color"/>
+    <attr name="mzPrimary" format="color"/>
+    <attr name="mzTextMain" format="color"/>
+    <attr name="mzTextSub" format="color"/>
+    <attr name="mzDivider" format="color"/>
+    <attr name="mzChipOn" format="color"/>
+    <attr name="mzChipOff" format="color"/>
+</resources>

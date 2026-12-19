@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+    <TextView
+        android:id="@+id/dlgTitle"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="?attr/mzTextMain" android:textSize="16sp" android:textStyle="bold"/>
+    <EditText
+        android:id="@+id/dlgInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textColor="?attr/mzTextMain"
+        android:textColorHint="?attr/mzTextSub"
+        android:hint="@string/playlist_name_hint"
+        android:inputType="text"
+        android:maxLines="1"/>
+</LinearLayout>

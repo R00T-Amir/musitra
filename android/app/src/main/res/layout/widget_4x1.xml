@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/bg_widget"
+    android:padding="5dp">
+
+    <ImageView
+        android:id="@+id/wArt"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/album_art"/>
+
+    <LinearLayout
+        android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginLeft="10dp" android:layout_marginRight="6dp">
+        <TextView
+            android:id="@+id/wTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/mz_widget_text"
+            android:textSize="14sp" android:textStyle="bold"
+            android:maxLines="1" android:ellipsize="marquee"
+            android:marqueeRepeatLimit="marquee_forever"/>
+        <TextView
+            android:id="@+id/wArtist"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/mz_widget_sub"
+            android:textSize="11sp"
+            android:maxLines="1" android:ellipsize="end"/>
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/wPrev"
+        android:layout_width="40dp" android:layout_height="40dp"
+        android:background="@drawable/bg_widget_btn"
+        android:src="@drawable/ic_prev" android:tint="#FFFFFF"
+        android:contentDescription="@string/prev_desc"/>
+    <ImageButton
+        android:id="@+id/wPlay"
+        android:layout_width="44dp" android:layout_height="44dp"
+        android:layout_marginLeft="4dp"
+        android:background="@drawable/bg_widget_btn"
+        android:src="@drawable/ic_play" android:tint="#FFFFFF"
+        android:contentDescription="@string/play_pause"/>
+    <ImageButton
+        android:id="@+id/wNext"
+        android:layout_width="40dp" android:layout_height="40dp"
+        android:layout_marginLeft="4dp"
+        android:background="@drawable/bg_widget_btn"
+        android:src="@drawable/ic_next" android:tint="#FFFFFF"
+        android:contentDescription="@string/next_desc"/>
+</LinearLayout>

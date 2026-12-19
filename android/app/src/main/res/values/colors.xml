@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mz_icon_bg">#161418</color>
+    <color name="mz_widget_bg">#E6161418</color>
+    <color name="mz_widget_primary">#FF2E4C</color>
+    <color name="mz_widget_text">#FFFFFF</color>
+    <color name="mz_widget_sub">#B3FFFFFF</color>
+    <color name="mz_widget_divider">#33FFFFFF</color>
+</resources>
