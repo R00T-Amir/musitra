@@ -668,7 +668,7 @@ public class MainActivity extends Activity {
             pendingTagSongId = songId;
             pendingTagCV = cv;
             try {
-                startIntentSenderForResult(e.getUserAction().getIntentSender(),
+                startIntentSenderForResult(e.getUserAction().getActionIntent().getIntentSender(),
                         REQ_TAG_WRITE, null, 0, 0, 0);
             } catch (Exception ex) {
                 Toast.makeText(this, "Write blocked by system", Toast.LENGTH_SHORT).show();
