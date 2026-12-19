@@ -175,7 +175,7 @@ public class NowPlayingActivity extends Activity {
         rx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { bindAll(); }
         };
-        registerReceiver(rx, new IntentFilter(PlayerService.BCAST_STATE));
+        Util.registerLocal(this, rx, new IntentFilter(PlayerService.BCAST_STATE));
         bindAll();
     }
 

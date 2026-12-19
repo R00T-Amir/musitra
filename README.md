@@ -1,9 +1,9 @@
-# Mozitara 🎧
+# Musitra 🎧
 
 **Offline music player — Tractor Ultras edition (Bayraqchilar).**
 Everything runs on your device. No internet permission, no accounts, no tracking.
 
-![Mozitara](assets/logo.png)
+![Musitra](assets/logo.png)
 
 ## Features
 
@@ -43,4 +43,9 @@ Releases are built automatically by GitHub Actions on every tag (`v*`).
 
 Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
 
-Mozitara v1.1.0 · Built for Tractor Ultras — Bayraqchilar
+Musitra v1.1.1 · Built for Tractor Ultras — Bayraqchilar
+
+> v1.1.1 fix: on Android 14 the app crashed with `SecurityException` right after
+> granting permissions (context-registered receivers now use `RECEIVER_NOT_EXPORTED`).
+> App renamed to **Musitra**. The package id `ir.mozitara.player` is unchanged, so
+> installing v1.1.1 updates any previous version in place.

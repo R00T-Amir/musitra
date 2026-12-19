@@ -71,7 +71,7 @@ public class PlayerService extends Service {
 
         public long songId() { return index >= 0 && index < ids.size() ? ids.get(index) : -1; }
         public MusicLibrary.Song song() { long id = songId(); return id < 0 ? null : MusicLibrary.byId(id); }
-        public String title() { MusicLibrary.Song s = song(); return s == null ? "Mozitara" : s.title; }
+        public String title() { MusicLibrary.Song s = song(); return s == null ? "Musitra" : s.title; }
         public String artist() { MusicLibrary.Song s = song(); return s == null ? "" : s.artist; }
         public long albumId() { MusicLibrary.Song s = song(); return s == null ? -1 : s.albumId; }
         public boolean hasQueue() { return !ids.isEmpty() && index >= 0; }
@@ -125,8 +125,8 @@ public class PlayerService extends Service {
             ch.setShowBadge(false);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
         }
-        registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
-        session = new MediaSession(this, "Mozitara");
+        Util.registerLocal(this, noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+        session = new MediaSession(this, "Musitra");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { playPause(); }
             @Override public void onPause() { playPause(); }
@@ -584,7 +584,7 @@ public class PlayerService extends Service {
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         b.setSmallIcon(R.drawable.ic_headphones)
-                .setContentTitle(s == null ? "Mozitara" : s.title)
+                .setContentTitle(s == null ? "Musitra" : s.title)
                 .setContentText(s == null ? "" : s.artist)
                 .setOngoing(ST.playing)
                 .setContentIntent(PendingIntent.getActivity(this, 3,

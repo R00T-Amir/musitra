@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
         out.add(row("ic_folder", getString(R.string.excluded_folders),
                 Prefs.excluded(this).size() + " folders"));
         out.add(row("ic_share", getString(R.string.backup_data), "Export favorites, playlists, stats"));
-        out.add(row("ic_queue", getString(R.string.restore_data), "Import a Mozitara backup file"));
+        out.add(row("ic_queue", getString(R.string.restore_data), "Import a Musitra backup file"));
         out.add(row("ic_note", getString(R.string.about), "v" + version()));
         return out;
     }
@@ -599,7 +599,7 @@ public class MainActivity extends Activity {
             String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", Locale.US)
                     .format(new java.util.Date());
             java.io.File out = new java.io.File(getExternalFilesDir(null),
-                    "Mozitara-backup-" + stamp + ".json");
+                    "Musitra-backup-" + stamp + ".json");
             try (java.io.FileWriter w = new java.io.FileWriter(out)) {
                 w.write(root.toString());
             }
@@ -694,7 +694,7 @@ public class MainActivity extends Activity {
                 startActivityForResult(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
                         android.net.Uri.parse("package:" + getPackageName())), REQ_WRITE_SETTINGS);
             } catch (Exception e) {
-                Toast.makeText(this, "Allow 'Modify system settings' for Mozitara", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Allow 'Modify system settings' for Musitra", Toast.LENGTH_LONG).show();
             }
             return;
         }
@@ -749,7 +749,7 @@ public class MainActivity extends Activity {
 
     private void aboutDialog() {
         new AlertDialog.Builder(this).setTitle(R.string.app_name)
-                .setMessage("Mozitara v" + version() + "\n" + getString(R.string.app_tagline)
+                .setMessage("Musitra v" + version() + "\n" + getString(R.string.app_tagline)
                         + "\n\nFully offline music player with professional equalizer, "
                         + "audio boost and home-screen widgets.")
                 .setPositiveButton(android.R.string.ok, null).show();
@@ -918,7 +918,7 @@ public class MainActivity extends Activity {
         stateRx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { bindMini(); }
         };
-        registerReceiver(stateRx, new IntentFilter(PlayerService.BCAST_STATE));
+        Util.registerLocal(this, stateRx, new IntentFilter(PlayerService.BCAST_STATE));
         bindMini();
     }
 

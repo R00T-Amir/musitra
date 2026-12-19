@@ -106,7 +106,7 @@ public class QueueActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        registerReceiver(rx, new IntentFilter(PlayerService.BCAST_STATE));
+        Util.registerLocal(this, rx, new IntentFilter(PlayerService.BCAST_STATE));
         fill();
     }
 

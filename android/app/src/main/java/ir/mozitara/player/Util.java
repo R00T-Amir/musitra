@@ -1,5 +1,6 @@
 package ir.mozitara.player;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -36,5 +37,18 @@ public final class Util {
         cv.clipPath(path);
         cv.drawBitmap(src, 0, 0, p);
         return out;
+    }
+
+    /**
+     * registerReceiver for our own app broadcasts. Android 14 (targetSdk 34) hard-crashes
+     * with SecurityException unless RECEIVER_NOT_EXPORTED is given for non-system broadcasts —
+     * this was the "app dies right after granting permissions" bug on v1.1.0.
+     */
+    public static void registerLocal(Context c, BroadcastReceiver r, android.content.IntentFilter f) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            c.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            c.registerReceiver(r, f);
+        }
     }
 }
