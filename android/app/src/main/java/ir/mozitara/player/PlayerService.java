@@ -75,7 +75,7 @@ public class PlayerService extends Service {
 
     private MediaPlayer mp;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final List<Long> order = new ArrayList<>();   // play order (indices into ST.ids)
+    private final List<Integer> order = new ArrayList<>();   // play order (indices into ST.ids)
     private MediaSession session;
     private boolean focusHeld;
     private final BroadcastReceiver noisy = new BroadcastReceiver() {

@@ -161,7 +161,7 @@ public final class EqualizerManager {
         presetIdx = idx;
         if (idx > 0 && eq != null) {
             try {
-                eq.setPreset((short) (idx - 1));
+                eq.usePreset((short) (idx - 1));
                 for (short i = 0; i < bandLevels.length; i++) bandLevels[i] = eq.getBandLevel(i);
             } catch (Exception ignored) {}
         }

@@ -69,7 +69,7 @@ public final class Widgets {
     }
 
     private static Bitmap artOf(Context c, PlayerService.State st) {
-        return st.albumId > 0 ? MusicLibrary.art(c, st.albumId, 256) : null;
+        return st.albumId() > 0 ? MusicLibrary.art(c, st.albumId(), 256) : null;
     }
 
     public static void updateAll(Context c) {

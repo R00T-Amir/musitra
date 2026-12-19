@@ -24,7 +24,7 @@ public class NowPlayingActivity extends Activity {
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
     private boolean seeking;
     private BroadcastReceiver rx;
-    private int lastAlbumId = -1;
+    private long lastAlbumId = -1;
 
     @Override
     protected void onCreate(Bundle b) {
