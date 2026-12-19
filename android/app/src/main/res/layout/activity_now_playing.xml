@@ -140,6 +140,12 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/favorites"/>
             <ImageButton
+                android:id="@+id/btnLyrics"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+                android:src="@drawable/ic_lyrics" android:tint="?attr/mzTextSub"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/lyrics"/>
+            <ImageButton
                 android:id="@+id/btnEq"
                 android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
                 android:src="@drawable/ic_eq" android:tint="?attr/mzTextSub"
@@ -157,6 +163,16 @@
                 android:src="@drawable/ic_timer" android:tint="?attr/mzTextSub"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/sleep_timer"/>
+            <TextView
+                android:id="@+id/btnSpeed"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+                android:gravity="center"
+                android:text="1.00×"
+                android:textColor="?attr/mzTextSub"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/playback_speed"/>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

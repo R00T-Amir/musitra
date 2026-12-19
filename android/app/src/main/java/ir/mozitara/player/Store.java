@@ -72,6 +72,14 @@ public final class Store {
     }
 
     private static synchronized void save(Context c) {
+        try (FileWriter w = new FileWriter(file(c))) {
+            w.write(buildJson().toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** All library data as JSON (also used for backups). */
+    private static JSONObject buildJson() {
         try {
             JSONObject root = new JSONObject();
             JSONArray fa = new JSONArray();
@@ -94,11 +102,71 @@ public final class Store {
             JSONObject lo = new JSONObject();
             for (Map.Entry<Long, Long> e : LAST.entrySet()) lo.put(String.valueOf(e.getKey()), e.getValue());
             root.put("last", lo);
-            try (FileWriter w = new FileWriter(file(c))) {
-                w.write(root.toString());
+            return root;
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    public static synchronized JSONObject exportJson(Context c) {
+        load(c);
+        return buildJson();
+    }
+
+    /** Merge a backup into the current data; returns a short summary. */
+    public static synchronized String importJson(Context c, JSONObject root) {
+        load(c);
+        int favs = 0, pls = 0;
+        try {
+            JSONArray fa = root.optJSONArray("favs");
+            if (fa != null) for (int i = 0; i < fa.length(); i++) {
+                long id = fa.getLong(i);
+                if (!FAVS.contains(id)) { FAVS.add(id); favs++; }
             }
+            JSONArray pl = root.optJSONArray("playlists");
+            if (pl != null) for (int i = 0; i < pl.length(); i++) {
+                JSONObject o = pl.getJSONObject(i);
+                String name = o.optString("name", "Playlist");
+                PList target = null;
+                for (PList p : PLAYLISTS) if (p.name.equalsIgnoreCase(name)) { target = p; break; }
+                if (target == null) {
+                    target = new PList();
+                    target.id = o.optLong("id", System.currentTimeMillis());
+                    target.name = name;
+                    PLAYLISTS.add(target);
+                    pls++;
+                }
+                JSONArray ids = o.optJSONArray("ids");
+                if (ids != null) for (int j = 0; j < ids.length(); j++) {
+                    long id = ids.getLong(j);
+                    if (!target.ids.contains(id)) target.ids.add(id);
+                }
+            }
+            JSONObject co = root.optJSONObject("counts");
+            if (co != null) {
+                java.util.Iterator<String> it = co.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    long id = Long.parseLong(k);
+                    int v = co.getInt(k);
+                    if (v > (COUNTS.containsKey(id) ? COUNTS.get(id) : 0)) COUNTS.put(id, v);
+                }
+            }
+            JSONObject lo = root.optJSONObject("last");
+            if (lo != null) {
+                java.util.Iterator<String> it = lo.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    long id = Long.parseLong(k);
+                    long v = lo.getLong(k);
+                    Long cur = LAST.get(id);
+                    if (cur == null || v > cur) LAST.put(id, v);
+                }
+            }
+            save(c);
         } catch (Exception ignored) {
         }
+        return favs + " favorites, " + pls + " new playlists";
     }
 
     public static synchronized void toggleFav(Context c, long id) {

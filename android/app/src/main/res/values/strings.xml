@@ -47,4 +47,25 @@
     <string name="virtualizer">Virtualizer (surround)</string>
     <string name="playlist_name_hint">Playlist name</string>
     <string name="grant_hint">Mozitara needs access to your music library to play songs. Nothing leaves this device — the app works fully offline.</string>
+    <!-- v1.1 -->
+    <string name="crossfade">Crossfade</string>
+    <string name="gapless">Gapless playback</string>
+    <string name="playback_speed">Playback speed</string>
+    <string name="speed_hint">0.5× – 2.0× · applies to the current track immediately</string>
+    <string name="excluded_folders">Excluded folders</string>
+    <string name="backup_data">Backup library data</string>
+    <string name="restore_data">Restore library data</string>
+    <string name="edit_tags">Edit tags</string>
+    <string name="set_as_ringtone">Set as ringtone</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="no_lyrics">No lyrics found for this song.\nPut a .lrc file with the same name next to the audio file.</string>
+    <string name="sync_scroll">Auto-scroll on/off</string>
+    <string name="exclude_confirm">Exclude this folder from the library?</string>
+    <string name="exclude_hint">Hide noisy folders (voice notes, recordings…) from Mozitara</string>
+    <string name="saved_ok">Saved</string>
+    <string name="ringtone_ok">Ringtone set</string>
+    <string name="tags_saved">Tags saved</string>
+    <string name="backup_ok">Backup saved to</string>
+    <string name="restore_ok">Restored:</string>
+    <string name="restore_fail">Could not read that file</string>
 </resources>

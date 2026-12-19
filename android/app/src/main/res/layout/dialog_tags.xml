@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+    <TextView
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/edit_tags"
+        android:textColor="?attr/mzTextMain" android:textSize="16sp" android:textStyle="bold"/>
+    <EditText
+        android:id="@+id/tagTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textColor="?attr/mzTextMain"
+        android:hint="@string/songs"
+        android:inputType="text" android:maxLines="1"/>
+    <EditText
+        android:id="@+id/tagArtist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="?attr/mzTextMain"
+        android:hint="@string/artists"
+        android:inputType="text" android:maxLines="1"/>
+    <EditText
+        android:id="@+id/tagAlbum"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="?attr/mzTextMain"
+        android:hint="@string/albums"
+        android:inputType="text" android:maxLines="1"/>
+</LinearLayout>

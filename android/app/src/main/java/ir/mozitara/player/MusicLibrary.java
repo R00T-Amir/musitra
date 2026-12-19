@@ -23,7 +23,7 @@ public final class MusicLibrary {
 
     public static final class Song {
         public long id, albumId, artistId;
-        public String title, artist, album, folder;
+        public String title, artist, album, folder, path;
         public int duration;
 
         public String sub() {
@@ -65,6 +65,7 @@ public final class MusicLibrary {
                 MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " + MediaStore.Audio.Media.DURATION + " >= 30000",
                 null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")) {
             if (cu == null) return;
+            java.util.Set<String> excluded = Prefs.excluded(c);
             while (cu.moveToNext()) {
                 Song s = new Song();
                 s.id = cu.getLong(0);
@@ -75,8 +76,10 @@ public final class MusicLibrary {
                 s.albumId = cu.getLong(5);
                 s.duration = (int) cu.getLong(6);
                 String data = nz(cu.getString(7), "");
+                s.path = data;
                 int slash = data.lastIndexOf('/');
                 s.folder = slash > 0 ? data.substring(0, slash) : "/";
+                if (excluded.contains(s.folder)) continue;
                 SONGS.add(s);
             }
         } catch (Exception ignored) {

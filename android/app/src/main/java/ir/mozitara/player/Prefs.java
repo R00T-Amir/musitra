@@ -26,4 +26,28 @@ public final class Prefs {
     public static int timer(Context c) { return p(c).getInt("timer", 0); }
 
     public static void setTimer(Context c, int min) { p(c).edit().putInt("timer", min).apply(); }
+
+    /* ---- v1.1 features ---- */
+
+    public static boolean crossfade(Context c) { return p(c).getBoolean("crossfade", false); }
+
+    public static void setCrossfade(Context c, boolean b) { p(c).edit().putBoolean("crossfade", b).apply(); }
+
+    public static boolean gapless(Context c) { return p(c).getBoolean("gapless", false); }
+
+    public static void setGapless(Context c, boolean b) { p(c).edit().putBoolean("gapless", b).apply(); }
+
+    /** Playback speed in percent (50..200, 100 = normal). */
+    public static int speedPct(Context c) { return p(c).getInt("speed", 100); }
+
+    public static void setSpeed(Context c, int pct) { p(c).edit().putInt("speed", pct).apply(); }
+
+    /** Folders hidden from the library. */
+    public static java.util.Set<String> excluded(Context c) {
+        return p(c).getStringSet("excluded", new java.util.HashSet<>());
+    }
+
+    public static void setExcluded(Context c, java.util.Set<String> s) {
+        p(c).edit().putStringSet("excluded", new java.util.HashSet<>(s)).apply();
+    }
 }

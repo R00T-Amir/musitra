@@ -58,6 +58,9 @@ public class NowPlayingActivity extends Activity {
             bindFav();
         });
         findViewById(R.id.btnTimer).setOnClickListener(v -> timerDialog());
+        findViewById(R.id.btnLyrics).setOnClickListener(v ->
+                startActivity(new Intent(this, LyricsActivity.class)));
+        findViewById(R.id.btnSpeed).setOnClickListener(v -> speedDialog());
 
         npSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {}
@@ -86,6 +89,8 @@ public class NowPlayingActivity extends Activity {
             npElapsed.setText(Util.fmtTime(st.position));
         }
         npTotal.setText(Util.fmtTime(st.duration));
+        ((TextView) findViewById(R.id.btnSpeed)).setText(
+                String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
         btnPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
         btnShuffle.setColorFilter(st.shuffle ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
         if (st.repeat == 0) { btnRepeat.setImageResource(R.drawable.ic_repeat); btnRepeat.setColorFilter(color(R.attr.mzTextSub)); }
@@ -139,6 +144,29 @@ public class NowPlayingActivity extends Activity {
                     Toast.makeText(this, mins[w] == 0 ? "Sleep timer off" : "Sleeps in " + mins[w] + " min",
                             Toast.LENGTH_SHORT).show();
                 }).show();
+    }
+
+    private void speedDialog() {
+        View v = android.view.LayoutInflater.from(this).inflate(R.layout.dialog_speed, null);
+        final SeekBar sb = v.findViewById(R.id.spSeek);
+        final TextView lbl = v.findViewById(R.id.spLabel);
+        sb.setProgress(Prefs.speedPct(this) - 50);          // 50..200
+        lbl.setText(String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                lbl.setText(String.format(java.util.Locale.US, "%.2f×", (p + 50) / 100f));
+            }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+        });
+        new AlertDialog.Builder(this).setTitle(R.string.playback_speed).setView(v)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    Prefs.setSpeed(this, sb.getProgress() + 50);
+                    svc(PlayerService.ACT_SPEED);
+                    ((TextView) findViewById(R.id.btnSpeed)).setText(
+                            String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     @Override

@@ -11,6 +11,15 @@ Everything runs on your device. No internet permission, no accounts, no tracking
 - **Playlists** — unlimited local playlists; add via long-press anywhere
 - **Now Playing** — big album art, seek bar, shuffle & repeat (off / all / one), share, favorites
 - **Play queue** — reorder-free queue view: tap to jump, long-press to remove, "play next" from anywhere
+- **Crossfade** — smooth 4-second fade between tracks (toggle in Settings)
+- **Gapless playback** — pre-rolled seamless track handover (toggle in Settings)
+- **Playback speed** — 0.5× – 2.0×, applies to the current track immediately
+- **Offline lyrics** — reads `.lrc` files sitting next to your songs, synced line highlight,
+  tap a line to seek, auto-scroll toggle
+- **Tag editor** — fix title / artist / album right in the app (MediaStore metadata)
+- **Folder exclusion** — hide noisy folders (voice notes, recordings) from the library
+- **Backup & restore** — export/import favorites, playlists, play stats and exclusions as JSON
+- **Set as ringtone** — long-press any song
 - **Professional equalizer** — device EQ bands with presets, **Bass Boost**, **Virtualizer**,
   and **Audio Boost** (LoudnessEnhancer up to +6 dB) — effects apply to headphones, Bluetooth
   and external speaker systems (effects chain attaches to the player's audio session)
@@ -34,4 +43,4 @@ Releases are built automatically by GitHub Actions on every tag (`v*`).
 
 Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
 
-Mozitara v1.0.0 · Built for Tractor Ultras — Bayraqchilar
+Mozitara v1.1.0 · Built for Tractor Ultras — Bayraqchilar

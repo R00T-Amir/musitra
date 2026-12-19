@@ -4,14 +4,15 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -28,6 +29,9 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -39,6 +43,10 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final int REQ_AUDIO = 11;
+    private static final int REQ_WRITE_SETTINGS = 31;
+    private static final int REQ_TAG_WRITE = 32;
+    private static final int REQ_RESTORE = 33;
+    private static final int REQ_WRITE_LEGACY = 34;
     private static final String[] CATS = {"Songs", "Albums", "Artists", "Genres", "Folders",
             "Favorites", "Recent", "Most Played", "Playlists"};
 
@@ -62,6 +70,11 @@ public class MainActivity extends Activity {
     private boolean addMode = false;   // PlaylistActivity handled separately
 
     private BroadcastReceiver stateRx;
+
+    // pending tag/ringtone operations (across permission flows)
+    private long pendingTagSongId = -1;
+    private String pendingTagTitle, pendingTagArtist, pendingTagAlbum;
+    private long pendingRingtoneId = -1;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -299,8 +312,16 @@ public class MainActivity extends Activity {
     private List<MusicLibrary.Group> settingsRows() {
         List<MusicLibrary.Group> out = new ArrayList<>();
         out.add(row("ic_album", getString(R.string.theme), Prefs.THEMES[Prefs.theme(this)]));
+        out.add(row("ic_shuffle", getString(R.string.crossfade), Prefs.crossfade(this) ? "On" : "Off"));
+        out.add(row("ic_repeat", getString(R.string.gapless), Prefs.gapless(this) ? "On" : "Off"));
         out.add(row("ic_timer", getString(R.string.sleep_timer),
                 Prefs.timer(this) == 0 ? "Off" : Prefs.timer(this) + " min"));
+        out.add(row("ic_speed", getString(R.string.playback_speed),
+                String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f)));
+        out.add(row("ic_folder", getString(R.string.excluded_folders),
+                Prefs.excluded(this).size() + " folders"));
+        out.add(row("ic_share", getString(R.string.backup_data), "Export favorites, playlists, stats"));
+        out.add(row("ic_queue", getString(R.string.restore_data), "Import a Mozitara backup file"));
         out.add(row("ic_note", getString(R.string.about), "v" + version()));
         return out;
     }
@@ -332,15 +353,40 @@ public class MainActivity extends Activity {
     private void onItemClick(int pos) {
         if (tab == 2) {
             switch (pos) {
-                case 0:
+                case 0: {
                     int t = (Prefs.theme(this) + 1) & 3;
                     Prefs.setTheme(this, t);
                     recreate();
                     break;
+                }
                 case 1:
-                    timerDialog();
+                    Prefs.setCrossfade(this, !Prefs.crossfade(this));
+                    Toast.makeText(this, getString(R.string.crossfade)
+                            + (Prefs.crossfade(this) ? " · On" : " · Off"), Toast.LENGTH_SHORT).show();
+                    renderSettings();
                     break;
                 case 2:
+                    Prefs.setGapless(this, !Prefs.gapless(this));
+                    Toast.makeText(this, getString(R.string.gapless)
+                            + (Prefs.gapless(this) ? " · On" : " · Off"), Toast.LENGTH_SHORT).show();
+                    renderSettings();
+                    break;
+                case 3:
+                    timerDialog();
+                    break;
+                case 4:
+                    speedDialog();
+                    break;
+                case 5:
+                    excludedFoldersDialog();
+                    break;
+                case 6:
+                    exportBackup();
+                    break;
+                case 7:
+                    restoreFlow();
+                    break;
+                case 8:
                     aboutDialog();
                     break;
             }
@@ -397,6 +443,18 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!songView) return;
+        } else if ("folder".equals(type)) {
+            final String key = (String) top[1];
+            new AlertDialog.Builder(this).setTitle(R.string.excluded_folders)
+                    .setMessage(getString(R.string.exclude_confirm) + "\n" + key)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> {
+                        java.util.Set<String> ex = new java.util.HashSet<>(Prefs.excluded(this));
+                        ex.add(key);
+                        Prefs.setExcluded(this, ex);
+                        if (!stack.isEmpty()) stack.pop();
+                        refresh();
+                    }).setNegativeButton(android.R.string.cancel, null).show();
+            return;
         } else if ("playlist".equals(type)) {
             Store.PList p = Store.playlist(this, (Long) top[1]);
             if (p != null) {
@@ -410,7 +468,7 @@ public class MainActivity extends Activity {
         final boolean fav = Store.isFav(this, s.id);
         List<String> opts = new ArrayList<>(java.util.Arrays.asList(
                 "Play next", fav ? "Unfavorite" : "Add to favorites", "Add to playlist",
-                "Go to album", "Go to artist", "Share"));
+                "Go to album", "Go to artist", "Edit tags", "Set as ringtone", "Share"));
         new AlertDialog.Builder(this).setTitle(s.title)
                 .setItems(opts.toArray(new String[0]), (d, w) -> {
                     switch (w) {
@@ -419,7 +477,9 @@ public class MainActivity extends Activity {
                         case 2: pickPlaylist(s.id); break;
                         case 3: stack.push(new Object[]{"album", s.albumId}); render(); break;
                         case 4: stack.push(new Object[]{"artist", s.artistId}); render(); break;
-                        case 5: share(s); break;
+                        case 5: editTagsDialog(s); break;
+                        case 6: setRingtone(s); break;
+                        case 7: share(s); break;
                     }
                 }).show();
     }
@@ -479,6 +539,212 @@ public class MainActivity extends Activity {
                                 .setAction(PlayerService.ACT_TIMER).putExtra("minutes", Prefs.MINUTES[w]));
                     render();
                 }).show();
+    }
+
+    /* ---------- v1.1: speed / exclusions / backup / tags / ringtone ---------- */
+
+    private void speedDialog() {
+        View v = LayoutInflater.from(this).inflate(R.layout.dialog_speed, null);
+        final android.widget.SeekBar sb = v.findViewById(R.id.spSeek);
+        final TextView lbl = v.findViewById(R.id.spLabel);
+        sb.setProgress(Prefs.speedPct(this) - 50);          // 50..200
+        lbl.setText(String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
+                lbl.setText(String.format(Locale.US, "%.2f×", (p + 50) / 100f));
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) {}
+            public void onStopTrackingTouch(android.widget.SeekBar s) {}
+        });
+        new AlertDialog.Builder(this).setTitle(R.string.playback_speed).setView(v)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    Prefs.setSpeed(this, sb.getProgress() + 50);
+                    svc(PlayerService.ACT_SPEED);
+                    renderSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void excludedFoldersDialog() {
+        List<MusicLibrary.Group> folders = folderGroups();
+        if (folders.isEmpty()) {
+            Toast.makeText(this, "No folders", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<String> keys = new ArrayList<>();
+        String[] names = new String[folders.size()];
+        final boolean[] checked = new boolean[folders.size()];
+        java.util.Set<String> ex = Prefs.excluded(this);
+        for (int i = 0; i < folders.size(); i++) {
+            keys.add(folders.get(i).key);
+            names[i] = folders.get(i).title + "  (" + folders.get(i).count + ")";
+            checked[i] = ex.contains(folders.get(i).key);
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.excluded_folders)
+                .setMultiChoiceItems(names, checked, (d, w, c) -> checked[w] = c)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    java.util.Set<String> sel = new java.util.HashSet<>();
+                    for (int i = 0; i < keys.size(); i++) if (checked[i]) sel.add(keys.get(i));
+                    Prefs.setExcluded(this, sel);
+                    refresh();
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void exportBackup() {
+        try {
+            JSONObject root = Store.exportJson(this);
+            JSONArray ex = new JSONArray();
+            for (String f : Prefs.excluded(this)) ex.put(f);
+            root.put("excluded", ex);
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", Locale.US)
+                    .format(new java.util.Date());
+            java.io.File out = new java.io.File(getExternalFilesDir(null),
+                    "Mozitara-backup-" + stamp + ".json");
+            try (java.io.FileWriter w = new java.io.FileWriter(out)) {
+                w.write(root.toString());
+            }
+            Toast.makeText(this, getString(R.string.backup_ok) + "\n" + out.getAbsolutePath(),
+                    Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Backup failed", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void restoreFlow() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_RESTORE);
+    }
+
+    private void editTagsDialog(final MusicLibrary.Song s) {
+        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingTagSongId = s.id;
+            pendingTagTitle = s.title;
+            pendingTagArtist = s.artist;
+            pendingTagAlbum = s.album;
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE_LEGACY);
+            return;
+        }
+        showTagEditor(s);
+    }
+
+    private void showTagEditor(final MusicLibrary.Song s) {
+        View v = LayoutInflater.from(this).inflate(R.layout.dialog_tags, null);
+        final EditText et = v.findViewById(R.id.tagTitle);
+        final EditText ea = v.findViewById(R.id.tagArtist);
+        final EditText eb = v.findViewById(R.id.tagAlbum);
+        et.setText(s.title);
+        ea.setText(s.artist);
+        eb.setText(s.album);
+        new AlertDialog.Builder(this).setView(v)
+                .setPositiveButton(R.string.saved_ok, (d, w) -> {
+                    ContentValues cv = new ContentValues();
+                    cv.put(android.provider.MediaStore.Audio.Media.TITLE, et.getText().toString());
+                    cv.put(android.provider.MediaStore.Audio.Media.ARTIST, ea.getText().toString());
+                    cv.put(android.provider.MediaStore.Audio.Media.ALBUM, eb.getText().toString());
+                    saveTags(s.id, cv);
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void saveTags(long songId, ContentValues cv) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            saveTagsModern(songId, cv);
+            return;
+        }
+        try {
+            applyTags(songId, cv);
+        } catch (SecurityException e) {
+            Toast.makeText(this, "Write blocked by system", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** API 29+: MediaProvider may ask for user confirmation (RecoverableSecurityException). */
+    private void saveTagsModern(long songId, ContentValues cv) {
+        try {
+            applyTags(songId, cv);
+        } catch (android.app.RecoverableSecurityException e) {
+            pendingTagSongId = songId;
+            pendingTagCV = cv;
+            try {
+                startIntentSenderForResult(e.getUserAction().getIntentSender(),
+                        REQ_TAG_WRITE, null, 0, 0, 0);
+            } catch (Exception ex) {
+                Toast.makeText(this, "Write blocked by system", Toast.LENGTH_SHORT).show();
+            }
+        } catch (SecurityException e) {
+            Toast.makeText(this, "Write blocked by system", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyTags(long songId, ContentValues cv) throws SecurityException {
+        getContentResolver().update(android.content.ContentUris.withAppendedId(
+                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId), cv, null, null);
+        MusicLibrary.scan(this);
+        buildChips();
+        render();
+        Toast.makeText(this, R.string.tags_saved, Toast.LENGTH_SHORT).show();
+    }
+
+    private void setRingtone(MusicLibrary.Song s) {
+        if (!Settings.System.canWrite(this)) {
+            pendingRingtoneId = s.id;
+            try {
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                        android.net.Uri.parse("package:" + getPackageName())), REQ_WRITE_SETTINGS);
+            } catch (Exception e) {
+                Toast.makeText(this, "Allow 'Modify system settings' for Mozitara", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        applyRingtone(s.id);
+    }
+
+    private void applyRingtone(long songId) {
+        try {
+            android.net.Uri uri = android.content.ContentUris.withAppendedId(
+                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId);
+            android.media.RingtoneManager.setActualDefaultRingtoneUri(this,
+                    android.media.RingtoneManager.TYPE_RINGTONE, uri);
+            Toast.makeText(this, R.string.ringtone_ok, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not set ringtone", Toast.LENGTH_SHORT).show();
+        }
+        pendingRingtoneId = -1;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_RESTORE && data != null && data.getData() != null) {
+            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[65536];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                JSONObject root = new JSONObject(bos.toString("UTF-8"));
+                JSONArray ex = root.optJSONArray("excluded");
+                if (ex != null) {
+                    java.util.Set<String> sel = new java.util.HashSet<>(Prefs.excluded(this));
+                    for (int i = 0; i < ex.length(); i++) sel.add(ex.optString(i));
+                    Prefs.setExcluded(this, sel);
+                }
+                String summary = Store.importJson(this, root);
+                refresh();
+                Toast.makeText(this, getString(R.string.restore_ok) + " " + summary, Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, R.string.restore_fail, Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == REQ_TAG_WRITE && pendingTagCV != null) {
+            long id = pendingTagSongId;
+            ContentValues cv = pendingTagCV;
+            pendingTagSongId = -1;
+            pendingTagCV = null;
+            if (id > 0) saveTags(id, cv);
+        } else if (requestCode == REQ_WRITE_SETTINGS) {
+            if (pendingRingtoneId > 0 && Settings.System.canWrite(this)) applyRingtone(pendingRingtoneId);
+        }
     }
 
     private void aboutDialog() {
@@ -614,9 +880,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private ContentValues pendingTagCV;
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        if (code == REQ_AUDIO) refresh();
+        if (code == REQ_AUDIO) {
+            refresh();
+        } else if (code == REQ_WRITE_LEGACY && res.length > 0
+                && res[0] == PackageManager.PERMISSION_GRANTED && pendingTagSongId > 0) {
+            MusicLibrary.Song s = new MusicLibrary.Song();
+            s.id = pendingTagSongId;
+            s.title = pendingTagTitle;
+            s.artist = pendingTagArtist;
+            s.album = pendingTagAlbum;
+            pendingTagSongId = -1;
+            showTagEditor(s);
+        }
     }
 
     private void refresh() {
