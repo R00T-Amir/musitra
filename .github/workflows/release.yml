@@ -57,14 +57,14 @@ jobs:
         run: |
           VERSION=$(grep -m1 'versionName' android/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk      "dist/Mozitara-v${VERSION}-debug.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk  "dist/Mozitara-v${VERSION}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk      "dist/Musitra-v${VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk  "dist/Musitra-v${VERSION}.apk"
           ls -lh dist
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Mozitara-APK
+          name: Musitra-APK
           path: dist/*.apk
           if-no-files-found: error
 
