@@ -69,7 +69,7 @@ public class NowPlayingActivity extends Activity {
         setTheme(Prefs.styleRes(this));
         super.onCreate(b);
         currentMode = Prefs.playerMode(this);
-        setContentView(R.layout.activity_now_playing);
+        setContentView(layoutForMode(currentMode));
         playerRoot = findViewById(android.R.id.content);
 
         npArt = findViewById(R.id.npArt);
@@ -91,7 +91,7 @@ public class NowPlayingActivity extends Activity {
         contentColumn = findViewById(R.id.playerContent);
         trackInfoRow = findViewById(R.id.trackInfoRow);
         transportRow = findViewById(R.id.transportRow);
-        timeRow = (View) npElapsed.getParent();
+        timeRow = findViewById(R.id.timeRow);
 
         modeButton.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, modeButton);
@@ -101,7 +101,7 @@ public class NowPlayingActivity extends Activity {
                 if (position != currentMode) {
                     currentMode = position;
                     Prefs.setPlayerMode(this, position);
-                    applyMode(position);
+                    recreate();
                 }
                 return true;
             });
@@ -215,82 +215,35 @@ public class NowPlayingActivity extends Activity {
         btnFav.setColorFilter(fav ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
     }
 
-    private void applyMode(int mode) {
-        currentMode = Math.max(0, Math.min(MODES.length - 1, mode));
-        ((TextView) modeButton).setText("STYLE · " + MODES[currentMode].toUpperCase(Locale.ROOT));
-        int height, bg, frame;
-        boolean showVisualizer = false, showTools = true, roundArtwork = false, showArtOverlay = true;
-        float titleSize = 24f;
-        switch (currentMode) {
-            case 0: height = 276; bg = Color.rgb(7,5,9); frame = R.drawable.bg_style_neon; showVisualizer = true; break;
-            case 1: height = 320; bg = Color.rgb(8,8,10); frame = R.drawable.bg_style_glass; break;
-            case 2: height = 300; bg = Color.rgb(5,5,7); frame = R.drawable.bg_style_vinyl; roundArtwork = true; showArtOverlay = false; break;
-            case 3: height = 334; bg = Color.rgb(7,9,17); frame = R.drawable.bg_style_moonlight; titleSize = 22f; break;
-            case 4: height = 286; bg = Color.rgb(8,4,12); frame = R.drawable.bg_style_cyber; showVisualizer = true; titleSize = 23f; break;
-            default: height = 238; bg = Color.rgb(5,5,6); frame = R.drawable.bg_style_minimal; showTools = false; showArtOverlay = false; titleSize = 21f; break;
+    private int layoutForMode(int mode) {
+        switch (mode) {
+            case 0: return R.layout.activity_now_playing_neon;
+            case 1: return R.layout.activity_now_playing_glass;
+            case 2: return R.layout.activity_now_playing_vinyl;
+            case 3: return R.layout.activity_now_playing_moonlight;
+            case 4: return R.layout.activity_now_playing_cyber;
+            default: return R.layout.activity_now_playing_minimal;
         }
-        playerRoot.setBackgroundColor(bg);
-        artFrame.setBackgroundResource(frame);
-        int pad = Util.dp(this, roundArtwork ? 8 : 2);
-        artFrame.setPadding(pad, pad, pad, pad);
-        android.view.ViewGroup.LayoutParams fp = artFrame.getLayoutParams();
-        fp.height = Util.dp(this, height);
-        fp.width = roundArtwork ? Util.dp(this, 300) : android.view.ViewGroup.LayoutParams.MATCH_PARENT;
-        artFrame.setLayoutParams(fp);
-        android.view.ViewGroup.LayoutParams ap = npArt.getLayoutParams();
-        ap.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
-        ap.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
-        npArt.setLayoutParams(ap);
-        npArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        npArt.setClipToOutline(true);
-        if (roundArtwork) {
-            npArt.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) {
-                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                }
-            });
-        } else {
-            npArt.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) {
-                    float radius = Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 14 : 24);
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-                }
-            });
-        }
-        artOverlay.setVisibility(View.VISIBLE);
-        if (artOverlay instanceof android.view.ViewGroup) {
-            android.view.View caption = ((android.view.ViewGroup) artOverlay).getChildAt(0);
-            if (caption != null) caption.setVisibility(showArtOverlay ? View.VISIBLE : View.GONE);
-        }
-        visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
-        visualizer.setColor(color(R.attr.mzPrimary));
-        secondaryActions.setVisibility(showTools ? View.VISIBLE : View.GONE);
-        secondaryActions.setBackgroundResource(currentMode == 1 || currentMode == 0
-                ? R.drawable.bg_style_control_glass : R.drawable.bg_style_minimal);
-        npTitle.setTextSize(titleSize);
-        npArtist.setTextSize(currentMode == 5 ? 12f : 13f);
-        npMode.setVisibility(currentMode == 5 ? View.GONE : View.VISIBLE);
-        arrangeComposition();
-        if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
-        if (showVisualizer) startVisualizer(); else stopVisualizer();
-        updateVinyl(PlayerService.state().playing);
-        bindAll();
     }
 
-    private void arrangeComposition() {
-        contentColumn.removeAllViews();
-        View[] order;
-        if (currentMode == 3) {
-            order = new View[]{trackInfoRow, artFrame, visualizer, npSeek, timeRow, transportRow, secondaryActions};
-        } else if (currentMode == 2 || currentMode == 5) {
-            order = new View[]{artFrame, trackInfoRow, npSeek, timeRow, transportRow, secondaryActions, visualizer};
-        } else {
-            order = new View[]{artFrame, visualizer, trackInfoRow, npSeek, timeRow, transportRow, secondaryActions};
+    private void applyMode(int mode) {
+        currentMode = Math.max(0, Math.min(MODES.length - 1, mode));
+        ((TextView) modeButton).setText("STYLE · " + MODES[currentMode]);
+        boolean showVisualizer = currentMode == 0 || currentMode == 4;
+        if (visualizer != null) {
+            visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
+            visualizer.setColor(color(R.attr.mzPrimary));
         }
-        for (View child : order) contentColumn.addView(child);
-        LinearLayout.LayoutParams info = (LinearLayout.LayoutParams) trackInfoRow.getLayoutParams();
-        info.topMargin = Util.dp(this, currentMode == 3 ? 8 : currentMode == 2 ? 18 : 22);
-        trackInfoRow.setLayoutParams(info);
+        final boolean vinyl = currentMode == 2;
+        npArt.setClipToOutline(true);
+        npArt.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                if (vinyl) outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                else outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 16 : 24));
+            }
+        });
+        npArt.invalidateOutline();
         if (currentMode == 2 || currentMode == 3) {
             npTitle.setGravity(android.view.Gravity.CENTER);
             npArtist.setGravity(android.view.Gravity.CENTER);
@@ -298,16 +251,19 @@ public class NowPlayingActivity extends Activity {
             npTitle.setGravity(android.view.Gravity.START);
             npArtist.setGravity(android.view.Gravity.START);
         }
+        if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
+        if (showVisualizer) startVisualizer(); else stopVisualizer();
+        updateVinyl(PlayerService.state().playing);
+        bindAll();
     }
-
     private void updateVinyl(boolean playing) {
         if (currentMode != 2) {
             if (vinylAnimator != null) vinylAnimator.cancel();
-            npArt.setRotation(0f);
+            artFrame.setRotation(0f);
             return;
         }
         if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
-            vinylAnimator = ObjectAnimator.ofFloat(npArt, View.ROTATION, npArt.getRotation(), npArt.getRotation() + 360f);
+            vinylAnimator = ObjectAnimator.ofFloat(artFrame, View.ROTATION, artFrame.getRotation(), artFrame.getRotation() + 360f);
             vinylAnimator.setDuration(18000);
             vinylAnimator.setInterpolator(new LinearInterpolator());
             vinylAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -317,17 +273,17 @@ public class NowPlayingActivity extends Activity {
 
     private void startVisualizer() {
         if (visualizerRunning) return;
+        if (visualizer == null) return;
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             visualizer.setVisibility(View.GONE);
-            Toast.makeText(this, "Enable microphone permission in Settings to use live visualizer.", Toast.LENGTH_SHORT).show();
             return;
         }
         visualizerRunning = EqualizerManager.startVisualizer(new Visualizer.OnDataCaptureListener() {
             @Override public void onWaveFormDataCapture(Visualizer v, byte[] wave, int rate) {
-                if (currentMode == 8) visualizer.setWave(wave);
+                if (visualizer != null && (currentMode == 0 || currentMode == 4)) visualizer.setWave(wave);
             }
             @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                if (currentMode == 2) visualizer.setSpectrum(fft);
+                if (visualizer != null && (currentMode == 0 || currentMode == 4)) visualizer.setSpectrum(fft);
             }
         }, Visualizer.getMaxCaptureRate() / 2);
         if (!visualizerRunning) visualizer.setVisibility(View.GONE);
@@ -361,7 +317,7 @@ public class NowPlayingActivity extends Activity {
     private void stopVisualizer() {
         if (visualizerRunning) EqualizerManager.stopVisualizer();
         visualizerRunning = false;
-        visualizer.setWave(null);
+        if (visualizer != null) visualizer.setWave(null);
     }
 
     private int color(int attr) {
