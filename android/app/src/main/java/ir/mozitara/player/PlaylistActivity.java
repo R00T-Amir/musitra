@@ -35,6 +35,11 @@ public class PlaylistActivity extends Activity {
 
         pid = getIntent().getLongExtra("pid", -1);
         pl = Store.playlist(this, pid);
+        if (pl == null) {
+            Toast.makeText(this, "Playlist not found", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         list = findViewById(android.R.id.list);
         btnAdd = findViewById(R.id.btnAdd);
         plTitle = findViewById(R.id.plTitle);
@@ -49,8 +54,9 @@ public class PlaylistActivity extends Activity {
         list.setOnItemClickListener((p, v, pos, id) -> {
             if (addMode) {
                 List<MusicLibrary.Song> all = MusicLibrary.songs();
-                Store.addToPlaylist(this, pid, all.get(pos).id);
-                Toast.makeText(this, "Added to " + plTitle.getText(), Toast.LENGTH_SHORT).show();
+                boolean added = Store.addToPlaylist(this, pid, all.get(pos).id);
+                Toast.makeText(this, added ? "Added to " + plTitle.getText() : "Already in this playlist",
+                        Toast.LENGTH_SHORT).show();
             } else {
                 playAt(pos);
             }
