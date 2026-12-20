@@ -68,6 +68,7 @@ public class PlayerService extends Service {
         public volatile int repeat;          // 0 off, 1 all, 2 one
         public volatile boolean shuffle;
         public volatile long timerEnd;
+        public volatile int nextIndex = -1;   // index (into ids) of the track that plays after this one
 
         public long songId() { return index >= 0 && index < ids.size() ? ids.get(index) : -1; }
         public MusicLibrary.Song song() { long id = songId(); return id < 0 ? null : MusicLibrary.byId(id); }
@@ -705,6 +706,9 @@ public class PlayerService extends Service {
     }
 
     private void pushState() {
+        int at = order.indexOf(ST.index);
+        ST.nextIndex = at >= 0 && at + 1 < order.size() ? order.get(at + 1)
+                : (ST.repeat == 1 && !order.isEmpty() ? order.get(0) : -1);
         Intent out = new Intent(BCAST_STATE);
         long[] arr = new long[ST.ids.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = ST.ids.get(i);
