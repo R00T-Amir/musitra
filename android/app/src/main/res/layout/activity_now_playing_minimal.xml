@@ -16,8 +16,8 @@
      <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="NOW STREAMING  /  LOCAL" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" android:letterSpacing="0.12"/>
      <TextView android:id="@+id/btnMode" android:layout_width="wrap_content" android:layout_height="32dp" android:gravity="center" android:paddingLeft="12dp" android:paddingRight="12dp" android:text="STYLE · ULTRA" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" android:background="@drawable/bg_ultra_chip"/>
     </LinearLayout>
-   </FrameLayout
-   <ir.mozitara.player.VisualizerView android:id="@+id/npVisualizer" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:visibility="gone"/>>
+   </FrameLayout>
+   <ir.mozitara.player.VisualizerView android:id="@+id/npVisualizer" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="8dp" android:visibility="gone"/>
  <LinearLayout android:id="@+id/trackInfoRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="22dp">
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
      <TextView android:id="@+id/npTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/mzTextMain" android:textSize="24sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
