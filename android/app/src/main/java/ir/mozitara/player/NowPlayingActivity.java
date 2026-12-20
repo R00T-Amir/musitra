@@ -250,7 +250,11 @@ public class NowPlayingActivity extends Activity {
                 }
             });
         }
-        artOverlay.setVisibility(showArtOverlay ? View.VISIBLE : View.GONE);
+        artOverlay.setVisibility(View.VISIBLE);
+        if (artOverlay instanceof android.view.ViewGroup) {
+            android.view.View caption = ((android.view.ViewGroup) artOverlay).getChildAt(0);
+            if (caption != null) caption.setVisibility(showArtOverlay ? View.VISIBLE : View.GONE);
+        }
         visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
         visualizer.setColor(color(R.attr.mzPrimary));
         secondaryActions.setVisibility(showTools ? View.VISIBLE : View.GONE);
@@ -304,7 +308,13 @@ public class NowPlayingActivity extends Activity {
         glowAnimator.setDuration(1100);
         glowAnimator.setRepeatMode(ValueAnimator.REVERSE);
         glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
-        glowAnimator.addUpdateListener(a -> artFrame.setElevation((Float) a.getAnimatedValue()));
+        glowAnimator.addUpdateListener(a -> {
+            float pulse = (Float) a.getAnimatedValue();
+            artFrame.setElevation(pulse);
+            float scale = 1f + ((pulse / Util.dp(this, 26f)) * 0.012f);
+            npArt.setScaleX(scale);
+            npArt.setScaleY(scale);
+        });
         glowAnimator.start();
     }
 
@@ -314,6 +324,7 @@ public class NowPlayingActivity extends Activity {
             glowAnimator = null;
         }
         if (artFrame != null) artFrame.setElevation(Util.dp(this, 10));
+        if (npArt != null) { npArt.setScaleX(1f); npArt.setScaleY(1f); }
     }
 
     private void stopVisualizer() {
