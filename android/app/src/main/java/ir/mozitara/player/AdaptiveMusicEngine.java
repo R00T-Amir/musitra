@@ -13,7 +13,6 @@ final class AdaptiveMusicEngine {
         float treble;
         float energy;
         float beatPulse;
-        float bassImpact;
         float bpm;
         float bpmConfidence;
         float glowIntensity;
@@ -41,8 +40,6 @@ final class AdaptiveMusicEngine {
     private float rawTreble;
     private float rawEnergy;
     private float rawBeatPulse;
-    private float bassFloor;
-    private float rawBassImpact;
     private float estimatedBpm = 120f;
     private float bpmConfidence;
 
@@ -62,12 +59,6 @@ final class AdaptiveMusicEngine {
             previous[i] = value;
         }
         rawBass = bass;
-        // Track the local bass floor slowly, then isolate sudden low-frequency rises.
-        // This keeps sustained bass from pinning the glow while preserving kick attacks.
-        if (bassFloor == 0f) bassFloor = bass;
-        float bassRise = Math.max(0f, bass - bassFloor);
-        bassFloor += (bass - bassFloor) * 0.035f;
-        rawBassImpact = clamp((bassRise - 0.018f) * 5.2f);
         rawMids = mids;
         rawTreble = treble;
         rawEnergy = clamp((float) Math.sqrt(square / BANDS) * 1.65f);
@@ -100,23 +91,17 @@ final class AdaptiveMusicEngine {
         state.energy += (energyTarget - state.energy) * smoothing;
         rawBeatPulse *= (float) Math.exp(-dt * 5.2f);
         state.beatPulse += (rawBeatPulse - state.beatPulse) * Math.min(1f, dt * 18f);
-        rawBassImpact *= (float) Math.exp(-dt * 7.0f);
-        float bassAttackRate = rawBassImpact > state.bassImpact ? 1f - (float) Math.exp(-dt * 30f)
-                : 1f - (float) Math.exp(-dt * 8f);
-        state.bassImpact += (rawBassImpact - state.bassImpact) * bassAttackRate;
 
         state.bpm = estimatedBpm;
         state.bpmConfidence = bpmConfidence;
-        state.glowIntensity = clamp(0.18f + state.bass * 0.34f
-                + state.energy * 0.16f + state.beatPulse * 0.12f
-                + state.bassImpact * 0.48f);
+        state.glowIntensity = clamp(0.22f + state.bass * 0.42f
+                + state.energy * 0.24f + state.beatPulse * 0.20f);
         state.particleIntensity = clamp(0.10f + state.treble * 0.42f
                 + state.energy * 0.34f + state.beatPulse * 0.14f);
         state.motionIntensity = clamp(0.14f + state.energy * 0.42f + state.mids * 0.06f
                 + state.beatPulse * 0.30f + (state.bpmConfidence * 0.08f));
         state.visualizerGain = 0.92f + state.bass * 0.12f
-                + state.treble * 0.08f + state.beatPulse * 0.08f
-                + state.bassImpact * 0.10f;
+                + state.treble * 0.08f + state.beatPulse * 0.08f;
         return state;
     }
 
