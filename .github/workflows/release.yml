@@ -2,10 +2,10 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, 'feat/musitra-ultra-refresh', 'feat/musitra-complete-player-refresh', 'feat/musitra-redesign-v2', 'feat/musitra-ultra-refresh-v3', 'feat/musitra-true-ultra-redesign', 'feat/musitra-1.8-ultra-redesign', 'now-playing-redesign' ]
+    branches: [ main, 'feature/2.0.0-adaptive-effects', 'feat/musitra-ultra-refresh', 'feat/musitra-complete-player-refresh', 'feat/musitra-redesign-v2', 'feat/musitra-ultra-refresh-v3', 'feat/musitra-true-ultra-redesign', 'feat/musitra-1.8-ultra-redesign', 'now-playing-redesign' ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, 'backup/1.9.2-known-good' ]
   workflow_dispatch:
 
 permissions:
