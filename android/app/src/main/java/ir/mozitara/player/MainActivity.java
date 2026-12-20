@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private ImageView miniArt;
     private TextView miniTitle, miniArtist;
     private ImageButton miniPlay;
+    private android.widget.ProgressBar miniProgress;
     private Button navLibrary, navSearch, navSettings;
 
     private int tab = 0;
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         btnBack = findViewById(R.id.btnBack);
         btnTopAction = findViewById(R.id.btnTopAction);
         mini = findViewById(R.id.mini);
+        miniProgress = findViewById(R.id.miniProgress);
         miniArt = findViewById(R.id.miniArt);
         miniTitle = findViewById(R.id.miniTitle);
         miniArtist = findViewById(R.id.miniArtist);
@@ -100,7 +102,11 @@ public class MainActivity extends Activity {
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
-        miniPlay.setOnClickListener(v -> svc(PlayerService.ACT_PLAY_PAUSE));
+        miniPlay.setOnClickListener(v -> {
+            PlayerService.State st = PlayerService.state();
+            if (st.hasQueue()) miniPlay.setImageResource(st.playing ? R.drawable.ic_play : R.drawable.ic_pause);
+            svc(PlayerService.ACT_PLAY_PAUSE);
+        });
         findViewById(R.id.miniNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));
         navLibrary.setOnClickListener(v -> switchTab(0));
         navSearch.setOnClickListener(v -> switchTab(1));
@@ -415,6 +421,7 @@ public class MainActivity extends Activity {
     }
 
     private void playFrom(List<MusicLibrary.Song> songs, int pos) {
+        if (pos < 0 || pos >= songs.size()) return;
         long[] ids = new long[songs.size()];
         for (int i = 0; i < ids.length; i++) ids[i] = songs.get(i).id;
         Intent i = new Intent(this, PlayerService.class)
@@ -936,6 +943,8 @@ public class MainActivity extends Activity {
         miniTitle.setText(s == null ? "" : s.title);
         miniArtist.setText(s == null ? "" : s.artist);
         miniPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        miniProgress.setMax(Math.max(1, st.duration));
+        miniProgress.setProgress(st.position);
         Bitmap bm = st.albumId() > 0 ? MusicLibrary.art(this, st.albumId(), 96) : null;
         miniArt.setImageBitmap(bm != null ? bm : roundedDefault());
     }

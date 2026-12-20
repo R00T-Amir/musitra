@@ -90,6 +90,21 @@ public class PlayerService extends Service {
     private final List<Integer> order = new ArrayList<>();   // play order (indices into ST.ids)
     private MediaSession session;
     private boolean focusHeld;
+    private volatile boolean resumeOnFocus;
+    private int broken = 0;                    // consecutive unplayable tracks (auto-skip guard)
+    private final AudioManager.OnAudioFocusChangeListener focus = f -> {
+        if (f == AudioManager.AUDIOFOCUS_LOSS) {
+            resumeOnFocus = false;
+            pause(true);
+        } else if (f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+            resumeOnFocus = true;
+            pause(false);                      // keep audio focus so we can auto-resume
+        } else if (f == AudioManager.AUDIOFOCUS_GAIN && resumeOnFocus) {
+            resumeOnFocus = false;
+            resume();
+        }
+    };
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { pause(true); }
     };
@@ -133,7 +148,10 @@ public class PlayerService extends Service {
             @Override public void onSkipToNext() { next(true); }
             @Override public void onSkipToPrevious() { prev(); }
             @Override public void onStop() { pause(true); }
+            @Override public void onSeekTo(long pos) { seek((int) pos); }
         });
+        ST.repeat = Prefs.repeat(this);
+        ST.shuffle = Prefs.shuffle(this);
         ui.post(ticker);
         if (!MusicLibrary.ready()) MusicLibrary.scan(this);
     }
@@ -141,6 +159,8 @@ public class PlayerService extends Service {
     @Override
     public int onStartCommand(Intent it, int flags, int id) {
         String act = it == null || it.getAction() == null ? "" : it.getAction();
+        // Background starts (lockscreen / headset / widget) must fulfil the FGS contract immediately.
+        if (ST.hasQueue()) startForeground(NOTIF_ID, notification());
         try {
             switch (act) {
                 case ACT_SET_QUEUE: {
@@ -148,6 +168,7 @@ public class PlayerService extends Service {
                     int idx = it.getIntExtra("index", 0);
                     ST.ids.clear();
                     for (long v : arr) ST.ids.add(v);
+                    broken = 0;
                     rebuildOrder();
                     if (ST.shuffle) shuffleFrom(idx); else ST.index = idx;
                     startForeground(NOTIF_ID, notification());
@@ -162,6 +183,7 @@ public class PlayerService extends Service {
                     }
                     break;
                 case ACT_PLAY_PAUSE:
+                    if (!ST.hasQueue()) { openApp(); break; }
                     playPause();
                     break;
                 case ACT_NEXT:
@@ -175,6 +197,7 @@ public class PlayerService extends Service {
                     break;
                 case ACT_REPEAT:
                     ST.repeat = (ST.repeat + 1) % 3;
+                    Prefs.setRepeat(this, ST.repeat);
                     clearPendingNext();
                     if (ST.playing && gaplessOn()) prepareGapless();
                     break;
@@ -228,11 +251,11 @@ public class PlayerService extends Service {
                     handleKey(it);
                     break;
                 default:
-                    if (Widgets.W_PLAY.equals(act)) playPause();
+                    if (Widgets.W_PLAY.equals(act)) { if (!ST.hasQueue()) openApp(); else playPause(); }
                     else if (Widgets.W_NEXT.equals(act)) next(true);
                     else if (Widgets.W_PREV.equals(act)) prev();
                     else if (Widgets.W_SHUFFLE.equals(act)) toggleShuffle();
-                    else if (Widgets.W_REPEAT.equals(act)) { ST.repeat = (ST.repeat + 1) % 3; clearPendingNext(); if (ST.playing && gaplessOn()) prepareGapless(); }
+                    else if (Widgets.W_REPEAT.equals(act)) { ST.repeat = (ST.repeat + 1) % 3; Prefs.setRepeat(this, ST.repeat); clearPendingNext(); if (ST.playing && gaplessOn()) prepareGapless(); }
                     else if (Widgets.W_OPEN.equals(act)) {
                         Intent open = new Intent(this, MainActivity.class);
                         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -336,7 +359,11 @@ public class PlayerService extends Service {
             prepareGapless();
         } catch (Exception e) {
             ST.playing = false;
+            broken++;
+            // a broken/unreadable file must not make the transport feel dead — skip ahead
+            if (broken < Math.max(2, ST.ids.size())) next(false);
         }
+        if (ST.playing) broken = 0;
         pushState();
         pushPlaybackState();
         Widgets.updateAll(this);
@@ -358,6 +385,8 @@ public class PlayerService extends Service {
                 ST.duration = mp.getDuration();
                 ST.position = 0;
                 ST.playing = true;
+                EqualizerManager.attach(this, mp.getAudioSessionId());
+                applySpeedTo(mp);
                 MusicLibrary.Song s = ST.song();
                 if (s != null) {
                     Store.bump(this, s.id);
@@ -376,7 +405,13 @@ public class PlayerService extends Service {
         if (ST.repeat == 2) { seek(0); resume(); return; }
         boolean last = ST.index >= ST.ids.size() - 1;
         if (ST.repeat == 1 || !last) next(false);
-        else { ST.playing = false; stopForeground(false); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTIF_ID, notification()); }
+        else {
+            ST.playing = false;
+            stopForeground(false);
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTIF_ID, notification());
+            pushState();
+            pushPlaybackState();
+        }
         Widgets.updateAll(this);
     }
 
@@ -485,8 +520,8 @@ public class PlayerService extends Service {
         cancelCrossfade();
         try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (Exception ignored) {}
         ST.playing = false;
-        if (focusHeld) {
-            ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocus(null);
+        if (persist && focusHeld) {
+            ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocus(focus);
             focusHeld = false;
         }
         pushState();
@@ -523,6 +558,7 @@ public class PlayerService extends Service {
 
     private void toggleShuffle() {
         ST.shuffle = !ST.shuffle;
+        Prefs.setShuffle(this, ST.shuffle);
         rebuildOrder();
         if (ST.shuffle) {
             long cur = ST.songId();
@@ -552,7 +588,7 @@ public class PlayerService extends Service {
     private void requestFocus() {
         if (focusHeld) return;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-        focusHeld = am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        focusHeld = am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
                 == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
@@ -578,6 +614,12 @@ public class PlayerService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    private void openApp() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception ignored) {}
+    }
+
     private Notification notification() {
         MusicLibrary.Song s = ST.song();
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
@@ -587,16 +629,22 @@ public class PlayerService extends Service {
                 .setContentTitle(s == null ? "Musitra" : s.title)
                 .setContentText(s == null ? "" : s.artist)
                 .setOngoing(ST.playing)
+                .setOnlyAlertOnce(true)
                 .setContentIntent(PendingIntent.getActivity(this, 3,
                         new Intent(this, NowPlayingActivity.class),
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .setDeleteIntent(pi(ACT_STOP))
-                .addAction(new Notification.Action.Builder(null, "Prev", pi(ACT_PREV)).build())
-                .addAction(new Notification.Action.Builder(null,
+                .addAction(new Notification.Action.Builder(R.drawable.ic_prev, "Previous", pi(ACT_PREV)).build())
+                .addAction(new Notification.Action.Builder(
+                        ST.playing ? R.drawable.ic_pause : R.drawable.ic_play,
                         ST.playing ? "Pause" : "Play", pi(ACT_PLAY_PAUSE)).build())
-                .addAction(new Notification.Action.Builder(null, "Next", pi(ACT_NEXT)).build());
-        Bitmap art = s == null ? null : MusicLibrary.art(this, s.albumId, 320);
-        if (art != null) b.setLargeIcon(Util.rounded(art, 24));
+                .addAction(new Notification.Action.Builder(R.drawable.ic_next, "Next", pi(ACT_NEXT)).build())
+                .addAction(new Notification.Action.Builder(R.drawable.ic_close, "Close", pi(ACT_STOP)).build())
+                .setStyle(new Notification.MediaStyle()
+                        .setMediaSession(session.getSessionToken())
+                        .setShowActionsInCompactView(0, 1, 2));
+        Bitmap art = s == null ? null : MusicLibrary.art(this, s.albumId, 512);
+        if (art != null) b.setLargeIcon(art);
         return b.build();
     }
 
@@ -615,12 +663,14 @@ public class PlayerService extends Service {
 
     private void pushPlaybackState() {
         try {
+            float rate = Prefs.speedPct(this) / 100f;
             PlaybackState.Builder pb = new PlaybackState.Builder()
                     .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_PLAY_PAUSE
                             | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                             | PlaybackState.ACTION_STOP | PlaybackState.ACTION_SEEK_TO)
                     .setState(ST.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                            ST.position, ST.playing ? 1f : 0f);
+                            ST.position, ST.playing ? rate : 0f);
             session.setPlaybackState(pb.build());
         } catch (Exception ignored) {}
     }

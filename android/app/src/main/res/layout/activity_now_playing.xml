@@ -5,6 +5,7 @@
     android:orientation="vertical"
     android:background="?attr/mzBg">
 
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
@@ -38,22 +39,31 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:gravity="center_horizontal"
-        android:paddingLeft="28dp" android:paddingRight="28dp">
+        android:paddingLeft="24dp" android:paddingRight="24dp">
 
-        <ImageView
-            android:id="@+id/npArt"
+        <!-- Album art card -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1.1"
-            android:scaleType="centerCrop"
-            android:layout_marginTop="6dp"
-            android:contentDescription="@string/album_art"/>
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_row"
+            android:elevation="12dp">
+
+            <ImageView
+                android:id="@+id/npArt"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:padding="6dp"
+                android:contentDescription="@string/album_art"/>
+        </FrameLayout>
 
         <TextView
             android:id="@+id/npTitle"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:textColor="?attr/mzTextMain" android:textSize="19sp" android:textStyle="bold"
+            android:layout_marginTop="20dp"
+            android:textColor="?attr/mzTextMain" android:textSize="21sp" android:textStyle="bold"
             android:maxLines="1" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever"/>
 
         <TextView
@@ -63,16 +73,27 @@
             android:textColor="?attr/mzTextSub" android:textSize="14sp"
             android:maxLines="1" android:ellipsize="end"/>
 
+        <TextView
+            android:id="@+id/npMode"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:textColor="?attr/mzPrimary" android:textSize="13sp" android:textStyle="bold"
+            android:maxLines="1"/>
+
         <SeekBar
             android:id="@+id/npSeek"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"/>
+            android:layout_marginTop="14dp"
+            android:progressDrawable="@drawable/bg_seek"
+            android:thumb="@drawable/bg_seek_thumb"
+            android:thumbOffset="4dp"/>
 
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingBottom="10dp">
+            android:paddingBottom="8dp">
             <TextView
                 android:id="@+id/npElapsed"
                 android:layout_width="0dp" android:layout_weight="1"
@@ -85,6 +106,7 @@
                 android:textColor="?attr/mzTextSub" android:textSize="12sp"/>
         </LinearLayout>
 
+        <!-- Transport -->
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -98,25 +120,25 @@
                 android:contentDescription="@string/shuffle_desc"/>
             <ImageButton
                 android:id="@+id/btnPrev"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp"
                 android:src="@drawable/ic_prev" android:tint="?attr/mzTextMain"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/prev_desc"/>
             <FrameLayout
-                android:layout_width="0dp" android:layout_weight="1.4" android:layout_height="76dp">
+                android:layout_width="0dp" android:layout_weight="1.5" android:layout_height="84dp">
                 <ImageButton
                     android:id="@+id/btnPlay"
-                    android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:layout_width="72dp" android:layout_height="72dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_pause"
                     android:tint="#FFFFFF"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="?attr/mzPrimary"
+                    android:background="@drawable/bg_round_play"
+                    android:elevation="10dp"
                     android:contentDescription="@string/play_pause"/>
             </FrameLayout>
             <ImageButton
                 android:id="@+id/btnNext"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="58dp"
                 android:src="@drawable/ic_next" android:tint="?attr/mzTextMain"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/next_desc"/>
@@ -128,11 +150,12 @@
                 android:contentDescription="@string/repeat_desc"/>
         </LinearLayout>
 
+        <!-- Secondary actions -->
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center"
-            android:paddingBottom="18dp">
+            android:paddingBottom="16dp">
             <ImageButton
                 android:id="@+id/btnFav"
                 android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"

@@ -43,9 +43,14 @@ Releases are built automatically by GitHub Actions on every tag (`v*`).
 
 Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
 
-Musitra v1.1.1 · Built for Tractor Ultras — Bayraqchilar
+Musitra v1.2.0 · Built for Tractor Ultras — Bayraqchilar
 
+> v1.2.0: media-style notification & lockscreen controls (with seekbar and album art),
+> shuffle + repeat off/all/one persisted between sessions, correct album-art URIs,
+> smooth accurate progress everywhere (mini player now shows a progress bar),
+> auto-resume after navigation prompts, auto-skip broken files, and a refreshed
+> modern UI (card lists, rounded art, circular play button).
 > v1.1.1 fix: on Android 14 the app crashed with `SecurityException` right after
 > granting permissions (context-registered receivers now use `RECEIVER_NOT_EXPORTED`).
 > App renamed to **Musitra**. The package id `ir.mozitara.player` is unchanged, so
-> installing v1.1.1 updates any previous version in place.
+> installing v1.2.0 updates any previous version in place.

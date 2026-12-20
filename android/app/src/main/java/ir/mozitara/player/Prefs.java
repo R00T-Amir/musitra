@@ -50,4 +50,15 @@ public final class Prefs {
     public static void setExcluded(Context c, java.util.Set<String> s) {
         p(c).edit().putStringSet("excluded", new java.util.HashSet<>(s)).apply();
     }
+
+    /* ---- v1.2 playback modes ---- */
+
+    /** Repeat mode: 0 = off, 1 = repeat all, 2 = repeat one. */
+    public static int repeat(Context c) { return p(c).getInt("repeat", 1); }
+
+    public static void setRepeat(Context c, int r) { p(c).edit().putInt("repeat", r).apply(); }
+
+    public static boolean shuffle(Context c) { return p(c).getBoolean("shuffle", false); }
+
+    public static void setShuffle(Context c, boolean b) { p(c).edit().putBoolean("shuffle", b).apply(); }
 }

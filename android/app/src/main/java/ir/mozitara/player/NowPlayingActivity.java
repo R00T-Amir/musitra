@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -15,16 +17,25 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Full-screen player. */
+/** Full-screen player: live progress, shuffle & repeat modes, modern layout. */
 public class NowPlayingActivity extends Activity {
 
     private ImageView npArt;
-    private TextView npTitle, npArtist, npElapsed, npTotal;
+    private TextView npTitle, npArtist, npElapsed, npTotal, npMode;
     private SeekBar npSeek;
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
-    private boolean seeking;
+    private volatile boolean seeking;
     private BroadcastReceiver rx;
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastAlbumId = -1;
+
+    /** Local 400 ms clock — time stays correct even if a broadcast is missed. */
+    private final Runnable uiTick = new Runnable() {
+        @Override public void run() {
+            bindTime();
+            ui.postDelayed(this, 400);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -37,6 +48,7 @@ public class NowPlayingActivity extends Activity {
         npArtist = findViewById(R.id.npArtist);
         npElapsed = findViewById(R.id.npElapsed);
         npTotal = findViewById(R.id.npTotal);
+        npMode = findViewById(R.id.npMode);
         npSeek = findViewById(R.id.npSeek);
         btnPlay = findViewById(R.id.btnPlay);
         btnShuffle = findViewById(R.id.btnShuffle);
@@ -44,14 +56,29 @@ public class NowPlayingActivity extends Activity {
         btnFav = findViewById(R.id.btnFav);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-        btnPlay.setOnClickListener(v -> svc(PlayerService.ACT_PLAY_PAUSE));
+        btnPlay.setOnClickListener(v -> {
+            PlayerService.State st = PlayerService.state();
+            // optimistic icon flip so the button always feels responsive
+            btnPlay.setImageResource(st.playing ? R.drawable.ic_play : R.drawable.ic_pause);
+            svc(PlayerService.ACT_PLAY_PAUSE);
+        });
         findViewById(R.id.btnNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));
         findViewById(R.id.btnPrev).setOnClickListener(v -> svc(PlayerService.ACT_PREV));
         findViewById(R.id.btnEq).setOnClickListener(v -> startActivity(new Intent(this, EqualizerActivity.class)));
         findViewById(R.id.btnQueue).setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
         findViewById(R.id.btnShare).setOnClickListener(v -> shareCurrent());
-        btnShuffle.setOnClickListener(v -> svc(PlayerService.ACT_SHUFFLE));
-        btnRepeat.setOnClickListener(v -> svc(PlayerService.ACT_REPEAT));
+        btnShuffle.setOnClickListener(v -> {
+            svc(PlayerService.ACT_SHUFFLE);
+            PlayerService.State st = PlayerService.state();
+            Toast.makeText(this, st.shuffle ? "Shuffle off" : "Shuffle on", Toast.LENGTH_SHORT).show();
+        });
+        btnRepeat.setOnClickListener(v -> {
+            svc(PlayerService.ACT_REPEAT);
+            PlayerService.State st = PlayerService.state();
+            int nr = (st.repeat + 1) % 3;
+            Toast.makeText(this, nr == 0 ? "Repeat off" : nr == 1 ? "Repeat all" : "Repeat one",
+                    Toast.LENGTH_SHORT).show();
+        });
         btnFav.setOnClickListener(v -> {
             PlayerService.State st = PlayerService.state();
             if (st.songId() > 0) Store.toggleFav(this, st.songId());
@@ -63,7 +90,9 @@ public class NowPlayingActivity extends Activity {
         findViewById(R.id.btnSpeed).setOnClickListener(v -> speedDialog());
 
         npSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {}
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                if (fromUser) npElapsed.setText(Util.fmtTime(p));
+            }
             public void onStartTrackingTouch(SeekBar s) { seeking = true; }
             public void onStopTrackingTouch(SeekBar s) {
                 seeking = false;
@@ -83,11 +112,9 @@ public class NowPlayingActivity extends Activity {
         MusicLibrary.Song s = st.song();
         npTitle.setText(s == null ? "" : s.title);
         npArtist.setText(s == null ? "" : s.artist + " — " + (s == null ? "" : s.album));
+        npMode.setText(modeText(st));
         npSeek.setMax(Math.max(1, st.duration));
-        if (!seeking) {
-            npSeek.setProgress(st.position);
-            npElapsed.setText(Util.fmtTime(st.position));
-        }
+        bindTime();
         npTotal.setText(Util.fmtTime(st.duration));
         ((TextView) findViewById(R.id.btnSpeed)).setText(
                 String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
@@ -98,11 +125,28 @@ public class NowPlayingActivity extends Activity {
         if (st.albumId() != lastAlbumId) {
             lastAlbumId = st.albumId();
             Bitmap bm = lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 640) : null;
-            Bitmap art = bm != null ? Util.rounded(bm, Util.dp(this, 26))
-                    : Util.rounded(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art), Util.dp(this, 26));
+            Bitmap art = bm != null ? bm
+                    : Util.rounded(android.graphics.BitmapFactory.decodeResource(getResources(),
+                            R.drawable.mz_default_art), Util.dp(this, 26));
             npArt.setImageBitmap(art);
         }
         bindFav();
+    }
+
+    private void bindTime() {
+        PlayerService.State st = PlayerService.state();
+        if (!st.hasQueue()) return;
+        int dur = Math.max(1, st.duration);
+        if (npSeek.getMax() != dur) npSeek.setMax(dur);
+        if (!seeking) {
+            npSeek.setProgress(st.position);
+            npElapsed.setText(Util.fmtTime(st.position));
+        }
+    }
+
+    private String modeText(PlayerService.State st) {
+        String r = st.repeat == 0 ? "Repeat off" : st.repeat == 1 ? "Repeat all" : "Repeat one";
+        return st.shuffle ? "Shuffle · " + r : r;
     }
 
     private void bindFav() {
@@ -177,11 +221,14 @@ public class NowPlayingActivity extends Activity {
         };
         Util.registerLocal(this, rx, new IntentFilter(PlayerService.BCAST_STATE));
         bindAll();
+        ui.removeCallbacks(uiTick);
+        ui.postDelayed(uiTick, 400);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        ui.removeCallbacks(uiTick);
         if (rx != null) { unregisterReceiver(rx); rx = null; }
     }
 }

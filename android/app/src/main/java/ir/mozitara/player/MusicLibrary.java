@@ -204,28 +204,40 @@ public final class MusicLibrary {
         return out;
     }
 
-    /** Album art (from MediaStore) with in-memory cache; falls back to null → caller uses default art. */
+    /** Album art from MediaStore (rounded, in-memory cached); null → caller uses default art. */
     public static Bitmap art(Context c, long albumId, int size) {
+        if (albumId <= 0) return null;
         String key = albumId + "@" + size;
         Bitmap hit = ART.get(key);
         if (hit != null) return hit;
-        try {
-            Uri uri = Uri.parse("content://media/external/audio/albumart/" + albumId);
-            InputStream in = c.getContentResolver().openInputStream(uri);
-            if (in == null) return null;
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeStream(in, null, o);
-            in.close();
-            o = new BitmapFactory.Options();
-            o.inSampleSize = Math.max(1, Math.max(o.outWidth, o.outHeight) / size);
-            in = c.getContentResolver().openInputStream(uri);
-            Bitmap bm = BitmapFactory.decodeStream(in, null, o);
-            if (in != null) in.close();
-            if (bm != null) ART.put(key, bm);
-            return bm;
-        } catch (Exception e) {
-            return null;
+        // The "albums/{id}/art" URI is the documented one; "albumart/{id}" kept as legacy fallback.
+        Uri[] candidates = {
+                Uri.parse("content://media/external/audio/albums/" + albumId + "/art"),
+                Uri.parse("content://media/external/audio/albumart/" + albumId)
+        };
+        for (Uri uri : candidates) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                InputStream in = c.getContentResolver().openInputStream(uri);
+                if (in == null) continue;
+                BitmapFactory.decodeStream(in, null, o);
+                in.close();
+                if (o.outWidth <= 0 || o.outHeight <= 0) continue;
+                BitmapFactory.Options p = new BitmapFactory.Options();
+                p.inSampleSize = Math.max(1, Math.max(o.outWidth, o.outHeight) / size);
+                in = c.getContentResolver().openInputStream(uri);
+                Bitmap bm = BitmapFactory.decodeStream(in, null, p);
+                if (in != null) in.close();
+                if (bm != null) {
+                    Bitmap rounded = Util.rounded(bm, Math.max(4f, size / 5f));
+                    if (rounded != bm) bm.recycle();
+                    ART.put(key, rounded);
+                    return rounded;
+                }
+            } catch (Exception ignored) {
+            }
         }
+        return null;
     }
 }
