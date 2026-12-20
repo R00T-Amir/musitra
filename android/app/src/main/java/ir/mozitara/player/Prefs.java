@@ -50,10 +50,11 @@ public final class Prefs {
     public static boolean shuffle(Context c) { return p(c).getBoolean("shuffle", false); }
     public static void setShuffle(Context c, boolean b) { p(c).edit().putBoolean("shuffle", b).apply(); }
 
-    /** Persistent Now Playing presentation: 0 Classic, 1 Immersive, 2 Spectrum, 3 Lyrics,
-     * 4 Vinyl, 5 Cinema, 6 Minimal, 7 Dynamic Glow, 8 Waveform. */
-    public static int playerMode(Context c) { return Math.max(0, Math.min(8, p(c).getInt("player_mode", 0))); }
+    /** Six independent Now Playing presentations. Ultra Glass is the first-run default. */
+    public static int playerMode(Context c) {
+        return Math.max(0, Math.min(5, p(c).getInt("player_mode_v2", 1)));
+    }
     public static void setPlayerMode(Context c, int mode) {
-        p(c).edit().putInt("player_mode", Math.max(0, Math.min(8, mode))).apply();
+        p(c).edit().putInt("player_mode_v2", Math.max(0, Math.min(5, mode))).apply();
     }
 }
