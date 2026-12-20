@@ -158,6 +158,13 @@ final class TrackAudioAnalyzer {
                                 timeList.add(windowStartUs / 1000L);
                                 frameList.add(analyze(window, sampleRate));
                                 windowFill = 0;
+
+                                // Publish the first frame immediately, then refresh small
+                                // snapshots while decoding. The UI can follow playback
+                                // without waiting for the entire track to be analyzed.
+                                if (frameList.size() == 1 || frameList.size() % 8 == 0) {
+                                    publishSnapshot(timeList, frameList);
+                                }
                             }
                         }
                     }
@@ -166,15 +173,7 @@ final class TrackAudioAnalyzer {
                 }
             }
             if (!cancelled.get() && !frameList.isEmpty()) {
-                long[] publishedTimes = new long[timeList.size()];
-                float[][] publishedFrames = new float[frameList.size()][];
-                for (int i = 0; i < timeList.size(); i++) {
-                    publishedTimes[i] = timeList.get(i);
-                    publishedFrames[i] = frameList.get(i);
-                }
-                timesMs = publishedTimes;
-                frames = publishedFrames;
-                ready = true;
+                publishSnapshot(timeList, frameList);
             }
         } catch (Exception ignored) {
             // Unsupported or unreadable tracks simply leave the light response inactive.
@@ -183,6 +182,21 @@ final class TrackAudioAnalyzer {
             try { extractor.release(); } catch (Exception ignored) {}
             running = false;
         }
+    }
+
+    private void publishSnapshot(List<Long> timeList, List<float[]> frameList) {
+        if (cancelled.get() || frameList.isEmpty()) return;
+        int count = frameList.size();
+        long[] publishedTimes = new long[count];
+        float[][] publishedFrames = new float[count][];
+        for (int i = 0; i < count; i++) {
+            publishedTimes[i] = timeList.get(i);
+            publishedFrames[i] = frameList.get(i);
+        }
+        // Publish data arrays before the flag so readers never observe partial state.
+        timesMs = publishedTimes;
+        frames = publishedFrames;
+        ready = true;
     }
 
     private static float[] analyze(float[] samples, int sampleRate) {
