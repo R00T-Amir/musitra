@@ -39,7 +39,7 @@ public final class NowPlayingStageView extends View {
     private final float[] target = new float[BANDS];
     private long lastFftMs;
     private long lastNs;
-    private float time, energy = 0.14f, angle, armT, bass, beatPulse, bassEnvelope, previousBass;
+    private float time, energy = 0.14f, angle, armT, bass;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -163,35 +163,16 @@ public final class NowPlayingStageView extends View {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         time += dt;
-
-        // Prefer live FFT data. Synthetic movement is only a fallback when Android's
-        // Visualizer is unavailable (permission/session/device limitation).
-        boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 900;
-        float rise = 1f - (float) Math.exp(-dt * 27f);
-        float fall = 1f - (float) Math.exp(-dt * 8f);
-        float lowWeighted = 0f, total = 0f;
+        energy += ((playing ? 1f : 0.12f) - energy) * Math.min(1f, dt * 4f);
+        boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
+        float rise = 1f - (float) Math.exp(-dt * 20f), fall = 1f - (float) Math.exp(-dt * 7f);
+        float sum = 0;
         for (int i = 0; i < BANDS; i++) {
-            float t = real ? target[i] : synthetic(i) * (playing ? 0.88f : 0.12f);
+            float t = real ? target[i] : synthetic(i) * energy;
             bands[i] += (t - bands[i]) * (t > bands[i] ? rise : fall);
-            total += bands[i];
-            if (i < 6) lowWeighted += bands[i] * (6 - i);
+            if (i < 4) sum += bands[i];
         }
-
-        // A fast attack / slower release envelope plus spectral-rise detection gives
-        // kick drums a visible punch instead of a slow, nearly constant glow.
-        float rawBass = lowWeighted / 21f;
-        float bassRate = rawBass > bassEnvelope ? 1f - (float) Math.exp(-dt * 24f)
-                : 1f - (float) Math.exp(-dt * 5.5f);
-        bassEnvelope += (rawBass - bassEnvelope) * bassRate;
-        float onset = Math.max(0f, rawBass - previousBass);
-        beatPulse = Math.max(beatPulse * (float) Math.exp(-dt * 4.2f),
-                Math.min(1f, onset * 5.2f));
-        previousBass = rawBass;
-        bass = Math.min(1f, bassEnvelope * 0.82f + beatPulse * 0.72f);
-
-        float overall = total / BANDS;
-        float wantedEnergy = playing ? Math.min(1f, 0.08f + overall * 1.45f) : 0.12f;
-        energy += (wantedEnergy - energy) * Math.min(1f, dt * (wantedEnergy > energy ? 9f : 3.5f));
+        bass = Math.min(1f, sum / 4f);
         if (playing) angle = (angle + dt * 90f) % 360f;
         armT += ((playing ? 1f : 0f) - armT) * Math.min(1f, dt * 3.2f);
     }
@@ -227,7 +208,7 @@ public final class NowPlayingStageView extends View {
     private void drawBackdrop(Canvas c, int w, int h) {
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) (100 + 155 * Math.min(1f, bass * 0.72f + beatPulse * 0.78f)));
+        p.setAlpha((int) (150 + 105 * bass * energy));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
         p.setAlpha(255);
@@ -260,7 +241,7 @@ public final class NowPlayingStageView extends View {
         c.drawCircle(cx, cy, rr + dp(8), p);
         useArt(rc(cx - rr, cy - rr, cx + rr, cy + rr));
         c.drawCircle(cx, cy, rr, artPaint);
-        glowRing(c, cx, cy, rr + dp(8), 2.6f, primary, 5, (int) (55 + 105 * bass + 95 * beatPulse));
+        glowRing(c, cx, cy, rr + dp(8), 2.6f, primary, 5, (int) (70 + 60 * bass));
 
         // mirrored bars either side of the circle
         float left = dp(12), inner = cx - rr - dp(26);
@@ -296,7 +277,7 @@ public final class NowPlayingStageView extends View {
         p.setStyle(Paint.Style.STROKE);
         for (int k = 4; k >= 1; k--) {
             p.setStrokeWidth(k * dp(4f));
-            p.setColor(alpha(primary, (int) ((28 + 48 * bass + 72 * beatPulse) / k)));
+            p.setColor(alpha(primary, (int) ((30 + 40 * bass) / k)));
             c.drawRoundRect(rect, rad, rad, p);
         }
         useArt(rect);
@@ -328,7 +309,7 @@ public final class NowPlayingStageView extends View {
         float r = Math.min(w * 0.405f, (regionBottom - regionTop) * 0.47f);
         float cx = w * 0.46f;
 
-        glowRing(c, cx, cy, r + dp(12), 1.6f, primary, 4, (int) (42 + 85 * bass + 90 * beatPulse));
+        glowRing(c, cx, cy, r + dp(12), 1.6f, primary, 4, 60);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF0B0B0E);
         c.drawCircle(cx, cy, r + dp(6), p);
@@ -430,7 +411,7 @@ public final class NowPlayingStageView extends View {
         p.setShader(scrimBottom);
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
-        p.setAlpha((int) (85 + 170 * Math.min(1f, bass * 0.70f + beatPulse * 0.80f)));
+        p.setAlpha((int) (140 + 115 * bass * energy));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
         p.setAlpha(255);
@@ -460,7 +441,7 @@ public final class NowPlayingStageView extends View {
         path.lineTo(cx, apex);
         path.close();
 
-        float pulse = Math.min(1f, 0.20f + 0.42f * bass + 0.62f * beatPulse);
+        float pulse = 0.55f + 0.45f * bass * energy;
         p.setStyle(Paint.Style.FILL);
         p.setColor(alpha(primary, (int) (22 + 26 * pulse)));
         c.drawPath(path, p);
@@ -505,10 +486,10 @@ public final class NowPlayingStageView extends View {
         p.setColor(0x44000000);
         c.drawRect(rect, p);
         p.setShader(mistLeft);
-        p.setAlpha((int) (95 + 160 * Math.min(1f, bass * 0.68f + beatPulse * 0.82f)));
+        p.setAlpha((int) (170 + 85 * bass * energy));
         c.drawRect(rect, p);
         p.setShader(mistRight);
-        p.setAlpha((int) (85 + 170 * Math.min(1f, bass * 0.62f + beatPulse * 0.90f)));
+        p.setAlpha(255);
         c.drawRect(rect, p);
         p.setShader(scrimTop);
         c.drawRect(rect, p);
