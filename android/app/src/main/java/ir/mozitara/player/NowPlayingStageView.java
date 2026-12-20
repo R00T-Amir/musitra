@@ -223,7 +223,7 @@ public final class NowPlayingStageView extends View {
 
     private void drawAdaptiveParticles(Canvas c, int w, int h) {
         float intensity = adaptiveState.particleIntensity;
-        if (!playing || intensity < 0.12f) return;
+        if (!playing || !adaptiveState.hasSignal || intensity < 0.12f) return;
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         for (int i = 0; i < 12; i++) {
@@ -241,7 +241,7 @@ public final class NowPlayingStageView extends View {
     private void drawBackdrop(Canvas c, int w, int h) {
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) (125 + 105 * bass * energy + 25 * adaptiveState.beatPulse));
+        p.setAlpha((int) (100 + 120 * adaptiveState.glowIntensity));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
         p.setAlpha(255);
