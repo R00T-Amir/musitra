@@ -49,6 +49,7 @@ public class NowPlayingActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastAlbumId = -1;
     private ObjectAnimator vinylAnimator;
+    private ValueAnimator glowAnimator;
     private int currentMode = -1;
     private boolean visualizerRunning;
 
@@ -192,6 +193,7 @@ public class NowPlayingActivity extends Activity {
 
     private void applyMode(int mode) {
         visualizer.setVisibility(mode == 2 || mode == 8 ? View.VISIBLE : View.GONE);
+        visualizer.setColor(color(R.attr.mzPrimary));
         secondaryActions.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
         npMode.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
         npArt.setScaleType((mode == 5 || mode == 1) ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
@@ -208,6 +210,7 @@ public class NowPlayingActivity extends Activity {
             npArt.setRotation(0f);
         }
         updateVinyl(PlayerService.state().playing);
+        if (mode == 7) startGlow(); else stopGlow();
         if (mode == 2 || mode == 8) startVisualizer(); else stopVisualizer();
     }
 
@@ -237,10 +240,28 @@ public class NowPlayingActivity extends Activity {
                 if (currentMode == 8) visualizer.setWave(wave);
             }
             @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                if (currentMode == 2) visualizer.setWave(fft);
+                if (currentMode == 2) visualizer.setSpectrum(fft);
             }
         }, Visualizer.getMaxCaptureRate() / 2);
         if (!visualizerRunning) visualizer.setVisibility(View.GONE);
+    }
+
+    private void startGlow() {
+        if (glowAnimator != null && glowAnimator.isRunning()) return;
+        glowAnimator = ValueAnimator.ofFloat(Util.dp(this, 8), Util.dp(this, 26));
+        glowAnimator.setDuration(1100);
+        glowAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        glowAnimator.addUpdateListener(a -> artFrame.setElevation((Float) a.getAnimatedValue()));
+        glowAnimator.start();
+    }
+
+    private void stopGlow() {
+        if (glowAnimator != null) {
+            glowAnimator.cancel();
+            glowAnimator = null;
+        }
+        if (artFrame != null) artFrame.setElevation(Util.dp(this, 10));
     }
 
     private void stopVisualizer() {
@@ -328,6 +349,7 @@ public class NowPlayingActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (vinylAnimator != null) vinylAnimator.cancel();
+        stopGlow();
         super.onDestroy();
     }
 }
