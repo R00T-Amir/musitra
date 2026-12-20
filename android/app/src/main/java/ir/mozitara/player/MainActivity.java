@@ -301,7 +301,7 @@ public class MainActivity extends Activity {
         btnTopAction.setImageResource(playlistCategory ? R.drawable.ic_add : R.drawable.ic_search);
         btnTopAction.setContentDescription(playlistCategory ? getString(R.string.new_playlist) : getString(R.string.search));
         boolean showHomeHero = stack.isEmpty() && "Songs".equals(category);
-        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeHero.setVisibility(showHomeHero && !Prefs.homeHeroDismissed(this) ? View.VISIBLE : View.GONE);
         homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(View.VISIBLE);
         if (showHomeHero) populateHomeFeed();
