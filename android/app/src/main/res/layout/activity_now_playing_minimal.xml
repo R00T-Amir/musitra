@@ -37,6 +37,13 @@
     <ImageButton android:id="@+id/btnNext" android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:src="@drawable/ic_next" android:tint="?attr/mzTextMain" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/next_desc"/>
     <ImageButton android:id="@+id/btnRepeat" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:src="@drawable/ic_repeat" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/repeat_desc"/>
    </LinearLayout>
+   <LinearLayout android:id="@+id/secondaryActions" android:layout_width="match_parent" android:layout_height="58dp" android:visibility="gone" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="10dp" android:background="@drawable/bg_ultra_surface">
+    <ImageButton android:id="@+id/btnLyrics" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:src="@drawable/ic_lyrics" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/lyrics"/>
+    <ImageButton android:id="@+id/btnEq" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:src="@drawable/ic_eq" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/equalizer"/>
+    <ImageButton android:id="@+id/btnQueue" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:src="@drawable/ic_queue" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/queue"/>
+    <ImageButton android:id="@+id/btnTimer" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:src="@drawable/ic_timer" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/sleep_timer"/>
+    <TextView android:id="@+id/btnSpeed" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:gravity="center" android:text="1.00×" android:textColor="?attr/mzTextSub" android:textSize="12sp" android:textStyle="bold" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/playback_speed"/>
+   </LinearLayout>
   </LinearLayout>
  </ScrollView>
 </LinearLayout>
