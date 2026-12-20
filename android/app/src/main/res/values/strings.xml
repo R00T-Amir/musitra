@@ -68,4 +68,6 @@
     <string name="backup_ok">Backup saved to</string>
     <string name="restore_ok">Restored:</string>
     <string name="restore_fail">Could not read that file</string>
+    <string name="play_desc">Play</string>
+    <string name="pause_desc">Pause</string>
 </resources>
