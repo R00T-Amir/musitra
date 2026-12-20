@@ -4,6 +4,8 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
+import android.content.ContentUris;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.util.LruCache;
@@ -121,6 +123,59 @@ public final class MusicLibrary {
 
     private static Comparator<Group> byTitle() {
         return (x, y) -> x.title.toLowerCase().compareTo(y.title.toLowerCase());
+    }
+
+
+    /** Refresh tags from the selected audio file itself; MediaStore can contain stale or blank tags. */
+    public static void refreshTags(Context c, Song song) {
+        if (song == null || song.id <= 0) return;
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id);
+            mmr.setDataSource(c, uri);
+            String title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+            String artist = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
+            String album = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+            if (title != null && !title.trim().isEmpty()) song.title = title.trim();
+            if (artist != null && !artist.trim().isEmpty()) song.artist = artist.trim();
+            if (album != null && !album.trim().isEmpty()) song.album = album.trim();
+        } catch (Exception ignored) {
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Prefer the selected file's embedded cover, then fall back to the MediaStore album art. */
+    public static Bitmap artForSong(Context c, Song song, int size) {
+        if (song == null) return null;
+        String key = "song:" + song.id + "@" + size;
+        Bitmap hit = ART.get(key);
+        if (hit != null) return hit;
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id);
+            mmr.setDataSource(c, uri);
+            byte[] data = mmr.getEmbeddedPicture();
+            if (data != null && data.length > 0) {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                opts.inJustDecodeBounds = false;
+                int largest = Math.max(opts.outWidth, opts.outHeight);
+                opts.inSampleSize = Math.max(1, largest / Math.max(1, size));
+                Bitmap raw = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+                if (raw != null) {
+                    Bitmap rounded = Util.rounded(raw, Math.max(8f, size / 12f));
+                    if (rounded != raw) raw.recycle();
+                    ART.put(key, rounded);
+                    return rounded;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+        return art(c, song.albumId, size);
     }
 
     /** Genres require a resolver; called lazily from activities. */
