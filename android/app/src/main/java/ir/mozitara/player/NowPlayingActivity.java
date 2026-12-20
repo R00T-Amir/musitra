@@ -1,35 +1,58 @@
 package ir.mozitara.player;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.media.audiofx.Visualizer;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.view.animation.LinearInterpolator;
 
-/** Full-screen player: live progress, shuffle & repeat modes, modern layout. */
+import java.util.Locale;
+
+/** Full-screen offline player with persistent presentation modes and service-driven state. */
 public class NowPlayingActivity extends Activity {
+
+    private static final String[] MODES = {
+            "Classic Ultra", "Immersive", "Spectrum", "Lyrics", "Vinyl",
+            "Artwork Cinema", "Minimal", "Dynamic Glow", "Waveform"
+    };
 
     private ImageView npArt;
     private TextView npTitle, npArtist, npElapsed, npTotal, npMode;
     private SeekBar npSeek;
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
+    private Spinner modePicker;
+    private VisualizerView visualizer;
+    private View artFrame, secondaryActions;
     private volatile boolean seeking;
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastAlbumId = -1;
+    private ObjectAnimator vinylAnimator;
+    private ValueAnimator glowAnimator;
+    private int currentMode = -1;
+    private boolean visualizerRunning;
 
-    /** Local 400 ms clock — time stays correct even if a broadcast is missed. */
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
             bindTime();
@@ -37,8 +60,7 @@ public class NowPlayingActivity extends Activity {
         }
     };
 
-    @Override
-    protected void onCreate(Bundle b) {
+    @Override protected void onCreate(Bundle b) {
         setTheme(Prefs.styleRes(this));
         super.onCreate(b);
         setContentView(R.layout.activity_now_playing);
@@ -54,14 +76,28 @@ public class NowPlayingActivity extends Activity {
         btnShuffle = findViewById(R.id.btnShuffle);
         btnRepeat = findViewById(R.id.btnRepeat);
         btnFav = findViewById(R.id.btnFav);
+        modePicker = findViewById(R.id.modePicker);
+        visualizer = findViewById(R.id.npVisualizer);
+        artFrame = findViewById(R.id.artFrame);
+        secondaryActions = findViewById(R.id.secondaryActions);
+
+        ArrayAdapter<String> modes = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, MODES);
+        modePicker.setAdapter(modes);
+        modePicker.setSelection(Prefs.playerMode(this));
+        modePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (currentMode == position) return;
+                currentMode = position;
+                Prefs.setPlayerMode(NowPlayingActivity.this, position);
+                applyMode(position);
+                if (position == 3) startActivity(new Intent(NowPlayingActivity.this, LyricsActivity.class));
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-        btnPlay.setOnClickListener(v -> {
-            PlayerService.State st = PlayerService.state();
-            // optimistic icon flip so the button always feels responsive
-            btnPlay.setImageResource(st.playing ? R.drawable.ic_play : R.drawable.ic_pause);
-            svc(PlayerService.ACT_PLAY_PAUSE);
-        });
+        btnPlay.setOnClickListener(v -> svc(PlayerService.ACT_PLAY_PAUSE));
         findViewById(R.id.btnNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));
         findViewById(R.id.btnPrev).setOnClickListener(v -> svc(PlayerService.ACT_PREV));
         findViewById(R.id.btnEq).setOnClickListener(v -> startActivity(new Intent(this, EqualizerActivity.class)));
@@ -75,52 +111,61 @@ public class NowPlayingActivity extends Activity {
             bindFav();
         });
         findViewById(R.id.btnTimer).setOnClickListener(v -> timerDialog());
-        findViewById(R.id.btnLyrics).setOnClickListener(v ->
-                startActivity(new Intent(this, LyricsActivity.class)));
+        findViewById(R.id.btnLyrics).setOnClickListener(v -> startActivity(new Intent(this, LyricsActivity.class)));
         findViewById(R.id.btnSpeed).setOnClickListener(v -> speedDialog());
 
         npSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (fromUser) npElapsed.setText(Util.fmtTime(p));
             }
-            public void onStartTrackingTouch(SeekBar s) { seeking = true; }
-            public void onStopTrackingTouch(SeekBar s) {
+            @Override public void onStartTrackingTouch(SeekBar s) { seeking = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) {
                 seeking = false;
-                startService(new Intent(NowPlayingActivity.this, PlayerService.class)
-                        .setAction(PlayerService.ACT_SEEK_TO).putExtra("pos", s.getProgress()));
+                svcSeek(s.getProgress());
             }
         });
-
         bindAll();
     }
 
-    private void svc(String a) { startService(new Intent(this, PlayerService.class).setAction(a)); }
+    private void svc(String action) {
+        startService(new Intent(this, PlayerService.class).setAction(action));
+    }
+
+    private void svcSeek(int position) {
+        startService(new Intent(this, PlayerService.class)
+                .setAction(PlayerService.ACT_SEEK_TO).putExtra("pos", position));
+    }
 
     private void bindAll() {
         PlayerService.State st = PlayerService.state();
         if (!st.hasQueue()) { finish(); return; }
-        MusicLibrary.Song s = st.song();
-        npTitle.setText(s == null ? "" : s.title);
-        npArtist.setText(s == null ? "" : s.artist + " — " + (s == null ? "" : s.album));
+        MusicLibrary.Song song = st.song();
+        npTitle.setText(song == null ? "" : song.title);
+        npArtist.setText(song == null ? "" : song.artist + " — " + song.album);
         npMode.setText(modeText(st));
         npSeek.setMax(Math.max(1, st.duration));
         bindTime();
         npTotal.setText(Util.fmtTime(st.duration));
         ((TextView) findViewById(R.id.btnSpeed)).setText(
-                String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+                String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
         btnPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        btnPlay.setContentDescription(getString(st.playing ? R.string.pause_desc : R.string.play_desc));
         btnShuffle.setColorFilter(st.shuffle ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
-        if (st.repeat == 0) { btnRepeat.setImageResource(R.drawable.ic_repeat); btnRepeat.setColorFilter(color(R.attr.mzTextSub)); }
-        else { btnRepeat.setImageResource(st.repeat == 1 ? R.drawable.ic_repeat : R.drawable.ic_repeat_one); btnRepeat.setColorFilter(color(R.attr.mzPrimary)); }
+        if (st.repeat == 0) {
+            btnRepeat.setImageResource(R.drawable.ic_repeat);
+            btnRepeat.setColorFilter(color(R.attr.mzTextSub));
+        } else {
+            btnRepeat.setImageResource(st.repeat == 1 ? R.drawable.ic_repeat : R.drawable.ic_repeat_one);
+            btnRepeat.setColorFilter(color(R.attr.mzPrimary));
+        }
         if (st.albumId() != lastAlbumId) {
             lastAlbumId = st.albumId();
-            Bitmap bm = lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 640) : null;
-            Bitmap art = bm != null ? bm
-                    : Util.rounded(android.graphics.BitmapFactory.decodeResource(getResources(),
-                            R.drawable.mz_default_art), Util.dp(this, 26));
-            npArt.setImageBitmap(art);
+            Bitmap bm = lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null;
+            npArt.setImageBitmap(bm != null ? bm : android.graphics.BitmapFactory.decodeResource(
+                    getResources(), R.drawable.mz_default_art));
         }
         bindFav();
+        updateVinyl(st.playing);
     }
 
     private void bindTime() {
@@ -129,7 +174,7 @@ public class NowPlayingActivity extends Activity {
         int dur = Math.max(1, st.duration);
         if (npSeek.getMax() != dur) npSeek.setMax(dur);
         if (!seeking) {
-            npSeek.setProgress(st.position);
+            npSeek.setProgress(Math.max(0, Math.min(st.position, dur)));
             npElapsed.setText(Util.fmtTime(st.position));
         }
     }
@@ -144,6 +189,85 @@ public class NowPlayingActivity extends Activity {
         boolean fav = st.songId() > 0 && Store.isFav(this, st.songId());
         btnFav.setImageResource(fav ? R.drawable.ic_heart : R.drawable.ic_heart_o);
         btnFav.setColorFilter(fav ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
+    }
+
+    private void applyMode(int mode) {
+        visualizer.setVisibility(mode == 2 || mode == 8 ? View.VISIBLE : View.GONE);
+        visualizer.setColor(color(R.attr.mzPrimary));
+        secondaryActions.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
+        npMode.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
+        npArt.setScaleType((mode == 5 || mode == 1) ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        artFrame.setBackgroundResource(mode == 7 ? R.drawable.bg_round_play : R.drawable.bg_row);
+        artFrame.setElevation(Util.dp(this, mode == 7 ? 22 : mode == 6 ? 2 : 10));
+        if (mode == 1) artFrame.getLayoutParams().height = Util.dp(this, 300);
+        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 168);
+        else artFrame.getLayoutParams().height = Util.dp(this, mode == 5 ? 280 : 236);
+        artFrame.requestLayout();
+        if (mode == 4) {
+            npArt.setClipToOutline(true);
+            npArt.setBackgroundResource(R.drawable.bg_round_play);
+        } else {
+            npArt.setRotation(0f);
+        }
+        updateVinyl(PlayerService.state().playing);
+        if (mode == 7) startGlow(); else stopGlow();
+        if (mode == 2 || mode == 8) startVisualizer(); else stopVisualizer();
+    }
+
+    private void updateVinyl(boolean playing) {
+        if (currentMode != 4) {
+            if (vinylAnimator != null) vinylAnimator.cancel();
+            return;
+        }
+        if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
+            vinylAnimator = ObjectAnimator.ofFloat(npArt, View.ROTATION, npArt.getRotation(), npArt.getRotation() + 360f);
+            vinylAnimator.setDuration(12000);
+            vinylAnimator.setInterpolator(new LinearInterpolator());
+            vinylAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            vinylAnimator.start();
+        } else if (!playing && vinylAnimator != null) vinylAnimator.pause();
+    }
+
+    private void startVisualizer() {
+        if (visualizerRunning) return;
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            visualizer.setVisibility(View.GONE);
+            Toast.makeText(this, "Enable microphone permission in Settings to use live visualizer.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        visualizerRunning = EqualizerManager.startVisualizer(new Visualizer.OnDataCaptureListener() {
+            @Override public void onWaveFormDataCapture(Visualizer v, byte[] wave, int rate) {
+                if (currentMode == 8) visualizer.setWave(wave);
+            }
+            @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
+                if (currentMode == 2) visualizer.setSpectrum(fft);
+            }
+        }, Visualizer.getMaxCaptureRate() / 2);
+        if (!visualizerRunning) visualizer.setVisibility(View.GONE);
+    }
+
+    private void startGlow() {
+        if (glowAnimator != null && glowAnimator.isRunning()) return;
+        glowAnimator = ValueAnimator.ofFloat(Util.dp(this, 8), Util.dp(this, 26));
+        glowAnimator.setDuration(1100);
+        glowAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        glowAnimator.addUpdateListener(a -> artFrame.setElevation((Float) a.getAnimatedValue()));
+        glowAnimator.start();
+    }
+
+    private void stopGlow() {
+        if (glowAnimator != null) {
+            glowAnimator.cancel();
+            glowAnimator = null;
+        }
+        if (artFrame != null) artFrame.setElevation(Util.dp(this, 10));
+    }
+
+    private void stopVisualizer() {
+        if (visualizerRunning) EqualizerManager.stopVisualizer();
+        visualizerRunning = false;
+        visualizer.setWave(null);
     }
 
     private int color(int attr) {
@@ -184,27 +308,26 @@ public class NowPlayingActivity extends Activity {
         View v = android.view.LayoutInflater.from(this).inflate(R.layout.dialog_speed, null);
         final SeekBar sb = v.findViewById(R.id.spSeek);
         final TextView lbl = v.findViewById(R.id.spLabel);
-        sb.setProgress(Prefs.speedPct(this) - 50);          // 50..200
-        lbl.setText(String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+        sb.setProgress(Prefs.speedPct(this) - 50);
+        lbl.setText(String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                lbl.setText(String.format(java.util.Locale.US, "%.2f×", (p + 50) / 100f));
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                lbl.setText(String.format(Locale.US, "%.2f×", (p + 50) / 100f));
             }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) {}
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         new AlertDialog.Builder(this).setTitle(R.string.playback_speed).setView(v)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
                     Prefs.setSpeed(this, sb.getProgress() + 50);
                     svc(PlayerService.ACT_SPEED);
                     ((TextView) findViewById(R.id.btnSpeed)).setText(
-                            String.format(java.util.Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
+                            String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
                 })
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
         rx = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { bindAll(); }
@@ -213,12 +336,20 @@ public class NowPlayingActivity extends Activity {
         bindAll();
         ui.removeCallbacks(uiTick);
         ui.postDelayed(uiTick, 400);
+        applyMode(Prefs.playerMode(this));
     }
 
-    @Override
-    protected void onPause() {
+    @Override protected void onPause() {
         super.onPause();
         ui.removeCallbacks(uiTick);
         if (rx != null) { unregisterReceiver(rx); rx = null; }
+        stopVisualizer();
+        if (vinylAnimator != null) vinylAnimator.pause();
+    }
+
+    @Override protected void onDestroy() {
+        if (vinylAnimator != null) vinylAnimator.cancel();
+        stopGlow();
+        super.onDestroy();
     }
 }

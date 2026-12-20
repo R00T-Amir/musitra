@@ -27,38 +27,33 @@ public final class Prefs {
 
     public static void setTimer(Context c, int min) { p(c).edit().putInt("timer", min).apply(); }
 
-    /* ---- v1.1 features ---- */
-
     public static boolean crossfade(Context c) { return p(c).getBoolean("crossfade", false); }
-
     public static void setCrossfade(Context c, boolean b) { p(c).edit().putBoolean("crossfade", b).apply(); }
-
     public static boolean gapless(Context c) { return p(c).getBoolean("gapless", false); }
-
     public static void setGapless(Context c, boolean b) { p(c).edit().putBoolean("gapless", b).apply(); }
 
     /** Playback speed in percent (50..200, 100 = normal). */
     public static int speedPct(Context c) { return p(c).getInt("speed", 100); }
-
-    public static void setSpeed(Context c, int pct) { p(c).edit().putInt("speed", pct).apply(); }
+    public static void setSpeed(Context c, int pct) { p(c).edit().putInt("speed", Math.max(50, Math.min(200, pct))).apply(); }
 
     /** Folders hidden from the library. */
     public static java.util.Set<String> excluded(Context c) {
         return p(c).getStringSet("excluded", new java.util.HashSet<>());
     }
-
     public static void setExcluded(Context c, java.util.Set<String> s) {
         p(c).edit().putStringSet("excluded", new java.util.HashSet<>(s)).apply();
     }
 
-    /* ---- v1.2 playback modes ---- */
-
     /** Repeat mode: 0 = off, 1 = repeat all, 2 = repeat one. */
     public static int repeat(Context c) { return p(c).getInt("repeat", 1); }
-
     public static void setRepeat(Context c, int r) { p(c).edit().putInt("repeat", r).apply(); }
-
     public static boolean shuffle(Context c) { return p(c).getBoolean("shuffle", false); }
-
     public static void setShuffle(Context c, boolean b) { p(c).edit().putBoolean("shuffle", b).apply(); }
+
+    /** Persistent Now Playing presentation: 0 Classic, 1 Immersive, 2 Spectrum, 3 Lyrics,
+     * 4 Vinyl, 5 Cinema, 6 Minimal, 7 Dynamic Glow, 8 Waveform. */
+    public static int playerMode(Context c) { return Math.max(0, Math.min(8, p(c).getInt("player_mode", 0))); }
+    public static void setPlayerMode(Context c, int mode) {
+        p(c).edit().putInt("player_mode", Math.max(0, Math.min(8, mode))).apply();
+    }
 }
