@@ -60,7 +60,9 @@ public class MainActivity extends Activity {
     private TextView miniTitle, miniArtist;
     private ImageButton miniPlay;
     private android.widget.ProgressBar miniProgress;
-    private Button navLibrary, navSearch, navSettings;
+    private Button navLibrary, navSearch, navSettings, heroScan;
+    private View homeHero;
+    private TextView homeSection;
 
     private int tab = 0;
     private String category = "Songs";
@@ -103,6 +105,10 @@ public class MainActivity extends Activity {
         navLibrary = findViewById(R.id.navLibrary);
         navSearch = findViewById(R.id.navSearch);
         navSettings = findViewById(R.id.navSettings);
+        homeHero = findViewById(R.id.homeHero);
+        homeSection = findViewById(R.id.homeSection);
+        heroScan = findViewById(R.id.heroScan);
+        heroScan.setOnClickListener(v -> refresh());
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
@@ -136,6 +142,9 @@ public class MainActivity extends Activity {
         navSearch.setTextColor(t == 1 ? color(R.attr.mzChipOn) : color(R.attr.mzChipOff));
         navSettings.setTextColor(t == 2 ? color(R.attr.mzChipOn) : color(R.attr.mzChipOff));
         txtSearch.setVisibility(t == 1 ? View.VISIBLE : View.GONE);
+        boolean showHomeHero = t == 0 && stack.isEmpty() && "Songs".equals(category);
+        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeSection.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         chips.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         btnTopAction.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         if (t == 1) { txtTitle.setText(R.string.search); txtSearch.requestFocus(); }
@@ -189,6 +198,9 @@ public class MainActivity extends Activity {
     }
 
     private void renderLibrary() {
+        boolean showHomeHero = stack.isEmpty() && "Songs".equals(category);
+        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeSection.setVisibility(View.VISIBLE);
         btnBack.setVisibility(stack.isEmpty() ? View.GONE : View.VISIBLE);
         String type = "cat";
         Object arg = category;
@@ -201,6 +213,7 @@ public class MainActivity extends Activity {
         if ("cat".equals(type)) {
             String c = (String) arg;
             txtTitle.setText(R.string.app_name);
+            homeSection.setText("YOUR LIBRARY  /  " + c.toUpperCase(Locale.US));
             switch (c) {
                 case "Songs":
                     curSongs = MusicLibrary.songs();
