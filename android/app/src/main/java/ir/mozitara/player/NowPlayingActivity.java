@@ -48,6 +48,7 @@ public class NowPlayingActivity extends Activity {
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastAlbumId = -1;
+    private long lastSongId = -1;
     private ObjectAnimator vinylAnimator;
     private ValueAnimator glowAnimator;
     private int currentMode = -1;
@@ -166,7 +167,8 @@ public class NowPlayingActivity extends Activity {
             btnRepeat.setImageResource(st.repeat == 1 ? R.drawable.ic_repeat : R.drawable.ic_repeat_one);
             btnRepeat.setColorFilter(color(R.attr.mzPrimary));
         }
-        if (st.albumId() != lastAlbumId) {
+        if (st.songId() != lastSongId) {
+            lastSongId = st.songId();
             lastAlbumId = st.albumId();
             MusicLibrary.Song current = st.song();
             Bitmap bm = current != null ? MusicLibrary.artForSong(this, current, 900)
@@ -206,12 +208,12 @@ public class NowPlayingActivity extends Activity {
         visualizer.setColor(color(R.attr.mzPrimary));
         secondaryActions.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
         npMode.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
-        npArt.setScaleType((mode == 5 || mode == 1) ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-        artFrame.setBackgroundResource(mode == 7 ? R.drawable.bg_round_play : R.drawable.bg_row);
-        artFrame.setElevation(Util.dp(this, mode == 7 ? 22 : mode == 6 ? 2 : 10));
-        if (mode == 1) artFrame.getLayoutParams().height = Util.dp(this, 300);
-        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 168);
-        else artFrame.getLayoutParams().height = Util.dp(this, mode == 5 ? 280 : 236);
+        npArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artFrame.setBackgroundResource(R.drawable.bg_card);
+        artFrame.setElevation(Util.dp(this, mode == 7 ? 12 : 4));
+        if (mode == 1 || mode == 5) artFrame.getLayoutParams().height = Util.dp(this, 320);
+        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 240);
+        else artFrame.getLayoutParams().height = Util.dp(this, 300);
         artFrame.requestLayout();
         npArt.setRotation(0f);
         npArt.setClipToOutline(true);
