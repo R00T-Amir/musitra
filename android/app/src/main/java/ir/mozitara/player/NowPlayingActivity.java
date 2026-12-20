@@ -45,7 +45,8 @@ public class NowPlayingActivity extends Activity {
     private SeekBar npSeek;
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
     private View modeButton;
-    private VisualizerView visualizer;\n    private PlayerAuraView playerAura;
+    private VisualizerView visualizer;
+    private PlayerAuraView playerAura;
     private View artFrame, secondaryActions, artOverlay, playerRoot, trackInfoRow, transportRow, timeRow;
     private LinearLayout contentColumn;
     private volatile boolean seeking;
@@ -84,7 +85,8 @@ public class NowPlayingActivity extends Activity {
         btnRepeat = findViewById(R.id.btnRepeat);
         btnFav = findViewById(R.id.btnFav);
         modeButton = findViewById(R.id.btnMode);
-        visualizer = findViewById(R.id.npVisualizer);\n        playerAura = findViewById(R.id.playerAura);
+        visualizer = findViewById(R.id.npVisualizer);
+        playerAura = findViewById(R.id.playerAura);
         artFrame = findViewById(R.id.artFrame);
         artOverlay = findViewById(R.id.artOverlay);
         secondaryActions = findViewById(R.id.secondaryActions);
@@ -189,7 +191,8 @@ public class NowPlayingActivity extends Activity {
                     getResources(), R.drawable.mz_default_art));
         }
         bindFav();
-        updateVinyl(st.playing);\n        if (playerAura != null) playerAura.setPlaying(st.playing);
+        updateVinyl(st.playing);
+        if (playerAura != null) playerAura.setPlaying(st.playing);
     }
 
     private void bindTime() {
