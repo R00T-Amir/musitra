@@ -400,7 +400,7 @@ public class NowPlayingActivity extends Activity {
                 stage.setSpectrum(fft);
                 if (currentMode == 1) strip.setSpectrum(fft);
             }
-        }, Visualizer.getMaxCaptureRate());
+        }, Visualizer.getMaxCaptureRate() / 2);
     }
 
     private void stopVisualizer() {
