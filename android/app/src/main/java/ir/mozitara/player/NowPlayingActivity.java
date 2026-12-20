@@ -55,8 +55,8 @@ public class NowPlayingActivity extends Activity {
 
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            bindTime();
-            ui.postDelayed(this, 400);
+            bindAll();
+            ui.postDelayed(this, 500);
         }
     };
 
@@ -138,10 +138,18 @@ public class NowPlayingActivity extends Activity {
 
     private void bindAll() {
         PlayerService.State st = PlayerService.state();
-        if (!st.hasQueue()) { finish(); return; }
+        if (!st.hasQueue()) {
+            npTitle.setText("Choose a track");
+            npArtist.setText("Your music library is waiting");
+            npArt.setImageResource(R.drawable.mz_default_art);
+            btnPlay.setEnabled(false);
+            return;
+        }
+        btnPlay.setEnabled(true);
         MusicLibrary.Song song = st.song();
-        npTitle.setText(song == null ? "" : song.title);
-        npArtist.setText(song == null ? "" : song.artist + " — " + song.album);
+        if (song == null) song = MusicLibrary.byId(st.songId());
+        npTitle.setText(song == null ? "Loading track…" : song.title);
+        npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
         npMode.setText(modeText(st));
         npSeek.setMax(Math.max(1, st.duration));
         bindTime();
@@ -160,7 +168,9 @@ public class NowPlayingActivity extends Activity {
         }
         if (st.albumId() != lastAlbumId) {
             lastAlbumId = st.albumId();
-            Bitmap bm = lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null;
+            MusicLibrary.Song current = st.song();
+            Bitmap bm = current != null ? MusicLibrary.artForSong(this, current, 900)
+                    : (lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null);
             npArt.setImageBitmap(bm != null ? bm : android.graphics.BitmapFactory.decodeResource(
                     getResources(), R.drawable.mz_default_art));
         }
@@ -203,12 +213,8 @@ public class NowPlayingActivity extends Activity {
         else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 168);
         else artFrame.getLayoutParams().height = Util.dp(this, mode == 5 ? 280 : 236);
         artFrame.requestLayout();
-        if (mode == 4) {
-            npArt.setClipToOutline(true);
-            npArt.setBackgroundResource(R.drawable.bg_round_play);
-        } else {
-            npArt.setRotation(0f);
-        }
+        npArt.setRotation(0f);
+        npArt.setClipToOutline(true);
         updateVinyl(PlayerService.state().playing);
         if (mode == 7) startGlow(); else stopGlow();
         if (mode == 2 || mode == 8) startVisualizer(); else stopVisualizer();
@@ -217,6 +223,7 @@ public class NowPlayingActivity extends Activity {
     private void updateVinyl(boolean playing) {
         if (currentMode != 4) {
             if (vinylAnimator != null) vinylAnimator.cancel();
+            npArt.setRotation(0f);
             return;
         }
         if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
