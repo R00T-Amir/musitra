@@ -1,22 +1,20 @@
 package ir.mozitara.player;
 
-import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.media.audiofx.Visualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageButton;
@@ -66,7 +64,11 @@ public class NowPlayingActivity extends Activity {
     private long lastSongId = -1, lastNextId = -2;
     private boolean lastArtResolved;
     private int currentMode = 0;
-    private boolean visualizerRunning;
+    private final TrackAudioAnalyzer trackAnalyzer = new TrackAudioAnalyzer();
+    private long analyzedSongId = -1;
+    private int lastAudioReportedPosition = -1;
+    private long lastAudioPositionSyncMs;
+    private boolean lastAudioPlaying;
     private int bgColor, primary, rippleRes;
 
     private final Runnable uiTick = new Runnable() {
@@ -76,6 +78,30 @@ public class NowPlayingActivity extends Activity {
             // missed state broadcast from leaving title, artist or artwork stale.
             bindAll();
             ui.postDelayed(this, 500);
+        }
+    };
+
+    /** Pulls timestamped frequency bands from the playing file; no microphone capture is used. */
+    private final Runnable audioBandTick = new Runnable() {
+        @Override public void run() {
+            PlayerService.State st = PlayerService.state();
+            if (st.hasQueue()) {
+                long now = SystemClock.elapsedRealtime();
+                if (st.position != lastAudioReportedPosition || st.playing != lastAudioPlaying) {
+                    lastAudioReportedPosition = st.position;
+                    lastAudioPlaying = st.playing;
+                    lastAudioPositionSyncMs = now;
+                }
+                int position = st.position;
+                if (st.playing) position += (int) Math.max(0, now - lastAudioPositionSyncMs);
+                position = Math.min(Math.max(0, position), Math.max(0, st.duration));
+                float[] bands = trackAnalyzer.bandsAt(position);
+                if (bands != null) {
+                    stage.setBands(bands);
+                    if (currentMode == 1) strip.setBands(bands);
+                }
+            }
+            ui.postDelayed(this, 40);
         }
     };
 
@@ -341,6 +367,11 @@ public class NowPlayingActivity extends Activity {
     private void bindAll() {
         PlayerService.State st = PlayerService.state();
         if (!st.hasQueue()) {
+            if (analyzedSongId != -1) {
+                trackAnalyzer.stop();
+                analyzedSongId = -1;
+                lastAudioReportedPosition = -1;
+            }
             npTitle.setText("Choose a track");
             npArtist.setText("Your music library is waiting");
             if (lastSongId != -9) {
@@ -352,6 +383,12 @@ public class NowPlayingActivity extends Activity {
         }
         btnPlay.setEnabled(true);
         long songId = st.songId();
+        if (songId != analyzedSongId) {
+            analyzedSongId = songId;
+            lastAudioReportedPosition = -1;
+            trackAnalyzer.start(this, android.content.ContentUris.withAppendedId(
+                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId));
+        }
         MusicLibrary.Song song = st.song();
         if (song == null) song = MusicLibrary.byId(songId);
 
@@ -388,10 +425,7 @@ public class NowPlayingActivity extends Activity {
         bindNext(st);
         stage.setPlaying(st.playing);
         strip.setPlaying(st.playing);
-        if (Build.VERSION.SDK_INT >= 23 && !visualizerRunning && isForeground()) startVisualizer();
     }
-
-    private boolean isForeground() { return rx != null; }
 
     private void bindNext(PlayerService.State st) {
         if (nextCard.getVisibility() != View.VISIBLE) return;
@@ -418,28 +452,6 @@ public class NowPlayingActivity extends Activity {
             npSeek.setProgress(Math.max(0, Math.min(st.position, dur)));
             npElapsed.setText(Util.fmtTime(st.position));
         }
-    }
-
-    // ------------------------------------------------------------------ visualizer
-
-    private void startVisualizer() {
-        if (visualizerRunning) return;
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return; // no microphone permission: the stage animates itself instead
-        }
-        visualizerRunning = EqualizerManager.startVisualizer(new Visualizer.OnDataCaptureListener() {
-            @Override public void onWaveFormDataCapture(Visualizer v, byte[] wave, int rate) { }
-            @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                stage.setSpectrum(fft);
-                if (currentMode == 1) strip.setSpectrum(fft);
-            }
-        }, Visualizer.getMaxCaptureRate() / 2);
-    }
-
-    private void stopVisualizer() {
-        if (visualizerRunning) EqualizerManager.stopVisualizer();
-        visualizerRunning = false;
     }
 
     // ------------------------------------------------------------------ misc
@@ -509,13 +521,17 @@ public class NowPlayingActivity extends Activity {
         bindActions();
         ui.removeCallbacks(uiTick);
         ui.postDelayed(uiTick, 400);
-        startVisualizer();
+        ui.removeCallbacks(audioBandTick);
+        ui.post(audioBandTick);
     }
 
     @Override protected void onPause() {
         super.onPause();
         ui.removeCallbacks(uiTick);
+        ui.removeCallbacks(audioBandTick);
         if (rx != null) { unregisterReceiver(rx); rx = null; }
-        stopVisualizer();
+        trackAnalyzer.stop();
+        analyzedSongId = -1;
+        lastAudioReportedPosition = -1;
     }
 }
