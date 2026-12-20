@@ -22,6 +22,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.PopupMenu;
 import android.widget.TextView;
@@ -45,7 +46,8 @@ public class NowPlayingActivity extends Activity {
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
     private View modeButton;
     private VisualizerView visualizer;
-    private View artFrame, secondaryActions, artOverlay, playerRoot;
+    private View artFrame, secondaryActions, artOverlay, playerRoot, trackInfoRow, transportRow, timeRow;
+    private LinearLayout contentColumn;
     private volatile boolean seeking;
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -86,6 +88,10 @@ public class NowPlayingActivity extends Activity {
         artFrame = findViewById(R.id.artFrame);
         artOverlay = findViewById(R.id.artOverlay);
         secondaryActions = findViewById(R.id.secondaryActions);
+        contentColumn = findViewById(R.id.playerContent);
+        trackInfoRow = findViewById(R.id.trackInfoRow);
+        transportRow = findViewById(R.id.transportRow);
+        timeRow = (View) npElapsed.getParent();
 
         modeButton.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, modeButton);
@@ -263,10 +269,34 @@ public class NowPlayingActivity extends Activity {
         npTitle.setTextSize(titleSize);
         npArtist.setTextSize(currentMode == 5 ? 12f : 13f);
         npMode.setVisibility(currentMode == 5 ? View.GONE : View.VISIBLE);
+        arrangeComposition();
         if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
         if (showVisualizer) startVisualizer(); else stopVisualizer();
         updateVinyl(PlayerService.state().playing);
         bindAll();
+    }
+
+    private void arrangeComposition() {
+        contentColumn.removeAllViews();
+        View[] order;
+        if (currentMode == 3) {
+            order = new View[]{trackInfoRow, artFrame, visualizer, npSeek, timeRow, transportRow, secondaryActions};
+        } else if (currentMode == 2 || currentMode == 5) {
+            order = new View[]{artFrame, trackInfoRow, npSeek, timeRow, transportRow, secondaryActions, visualizer};
+        } else {
+            order = new View[]{artFrame, visualizer, trackInfoRow, npSeek, timeRow, transportRow, secondaryActions};
+        }
+        for (View child : order) contentColumn.addView(child);
+        LinearLayout.LayoutParams info = (LinearLayout.LayoutParams) trackInfoRow.getLayoutParams();
+        info.topMargin = Util.dp(this, currentMode == 3 ? 8 : currentMode == 2 ? 18 : 22);
+        trackInfoRow.setLayoutParams(info);
+        if (currentMode == 2 || currentMode == 3) {
+            npTitle.setGravity(android.view.Gravity.CENTER);
+            npArtist.setGravity(android.view.Gravity.CENTER);
+        } else {
+            npTitle.setGravity(android.view.Gravity.START);
+            npArtist.setGravity(android.view.Gravity.START);
+        }
     }
 
     private void updateVinyl(boolean playing) {
