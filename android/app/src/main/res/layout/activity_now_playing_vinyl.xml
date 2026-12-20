@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/mzBg">
  <ir.mozitara.player.PlayerAuraView android:id="@+id/playerAura" android:layout_width="match_parent" android:layout_height="match_parent"/>
- <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="#08080A">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@android:color/transparent">
   <LinearLayout android:layout_width="match_parent" android:layout_height="66dp" android:gravity="center_vertical" android:paddingLeft="14dp" android:paddingRight="14dp">
    <ImageButton android:id="@+id/btnBack" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_back" android:tint="?attr/mzTextMain" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/back_desc"/>
    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
