@@ -71,6 +71,10 @@ public class MainActivity extends Activity {
     private boolean addMode = false;   // PlaylistActivity handled separately
 
     private BroadcastReceiver stateRx;
+    private final android.os.Handler stateHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable statePoll = new Runnable() {
+        @Override public void run() { bindMini(); stateHandler.postDelayed(this, 700); }
+    };
 
     // pending tag/ringtone operations (across permission flows)
     private long pendingTagSongId = -1;
@@ -425,7 +429,10 @@ public class MainActivity extends Activity {
                 .putExtra("ids", ids)
                 .putExtra("index", pos);
         startService(i);
-        Toast.makeText(this, "▶ " + songs.get(pos).title, Toast.LENGTH_SHORT).show();
+        // Open the player immediately; it waits for the service's first state instead of
+        // closing while the queue is being prepared.
+        startActivity(new Intent(this, NowPlayingActivity.class));
+
     }
 
     private void onItemLong(int pos) {
@@ -923,12 +930,15 @@ public class MainActivity extends Activity {
         };
         Util.registerLocal(this, stateRx, new IntentFilter(PlayerService.BCAST_STATE));
         bindMini();
+        stateHandler.removeCallbacks(statePoll);
+        stateHandler.postDelayed(statePoll, 700);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         if (stateRx != null) { unregisterReceiver(stateRx); stateRx = null; }
+        stateHandler.removeCallbacks(statePoll);
     }
 
     private void bindMini() {
@@ -936,12 +946,13 @@ public class MainActivity extends Activity {
         if (!st.hasQueue()) { mini.setVisibility(View.GONE); return; }
         mini.setVisibility(View.VISIBLE);
         MusicLibrary.Song s = st.song();
-        miniTitle.setText(s == null ? "" : s.title);
+        if (s == null) s = MusicLibrary.byId(st.songId());
+        miniTitle.setText(s == null ? "Loading track…" : s.title);
         miniArtist.setText(s == null ? "" : s.artist);
         miniPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
         miniProgress.setMax(Math.max(1, st.duration));
         miniProgress.setProgress(st.position);
-        Bitmap bm = st.albumId() > 0 ? MusicLibrary.art(this, st.albumId(), 96) : null;
+        Bitmap bm = s != null && s.albumId > 0 ? MusicLibrary.art(this, s.albumId, 96) : null;
         miniArt.setImageBitmap(bm != null ? bm : roundedDefault());
     }
 }
