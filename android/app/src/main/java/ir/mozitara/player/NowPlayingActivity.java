@@ -234,6 +234,23 @@ public class NowPlayingActivity extends Activity {
             visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
             visualizer.setColor(color(R.attr.mzPrimary));
         }
+        final boolean vinyl = currentMode == 2;
+        npArt.setClipToOutline(true);
+        npArt.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                if (vinyl) outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                else outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 16 : 24));
+            }
+        });
+        npArt.invalidateOutline();
+        if (currentMode == 2 || currentMode == 3) {
+            npTitle.setGravity(android.view.Gravity.CENTER);
+            npArtist.setGravity(android.view.Gravity.CENTER);
+        } else {
+            npTitle.setGravity(android.view.Gravity.START);
+            npArtist.setGravity(android.view.Gravity.START);
+        }
         if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
         if (showVisualizer) startVisualizer(); else stopVisualizer();
         updateVinyl(PlayerService.state().playing);
@@ -242,11 +259,11 @@ public class NowPlayingActivity extends Activity {
     private void updateVinyl(boolean playing) {
         if (currentMode != 2) {
             if (vinylAnimator != null) vinylAnimator.cancel();
-            npArt.setRotation(0f);
+            artFrame.setRotation(0f);
             return;
         }
         if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
-            vinylAnimator = ObjectAnimator.ofFloat(npArt, View.ROTATION, npArt.getRotation(), npArt.getRotation() + 360f);
+            vinylAnimator = ObjectAnimator.ofFloat(artFrame, View.ROTATION, artFrame.getRotation(), artFrame.getRotation() + 360f);
             vinylAnimator.setDuration(18000);
             vinylAnimator.setInterpolator(new LinearInterpolator());
             vinylAnimator.setRepeatCount(ValueAnimator.INFINITE);
