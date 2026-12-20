@@ -429,12 +429,6 @@ public class MainActivity extends Activity {
     private List<MusicLibrary.Group> settingsRows() {
         List<MusicLibrary.Group> out = new ArrayList<>();
         out.add(row("ic_album", getString(R.string.theme), Prefs.THEMES[Prefs.theme(this)]));
-        out.add(row("ic_shuffle", getString(R.string.crossfade), Prefs.crossfade(this) ? "On" : "Off"));
-        out.add(row("ic_repeat", getString(R.string.gapless), Prefs.gapless(this) ? "On" : "Off"));
-        out.add(row("ic_timer", getString(R.string.sleep_timer),
-                Prefs.timer(this) == 0 ? "Off" : Prefs.timer(this) + " min"));
-        out.add(row("ic_speed", getString(R.string.playback_speed),
-                String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f)));
         out.add(row("ic_folder", getString(R.string.excluded_folders),
                 Prefs.excluded(this).size() + " folders"));
         out.add(row("ic_share", getString(R.string.backup_data), "Export favorites, playlists, stats"));
@@ -472,39 +466,21 @@ public class MainActivity extends Activity {
         if (tab == 2) {
             switch (pos) {
                 case 0: {
-                    int t = (Prefs.theme(this) + 1) & 3;
+                    int t = (Prefs.theme(this) + 1) % Prefs.THEMES.length;
                     Prefs.setTheme(this, t);
                     recreate();
                     break;
                 }
                 case 1:
-                    Prefs.setCrossfade(this, !Prefs.crossfade(this));
-                    Toast.makeText(this, getString(R.string.crossfade)
-                            + (Prefs.crossfade(this) ? " · On" : " · Off"), Toast.LENGTH_SHORT).show();
-                    renderSettings();
-                    break;
-                case 2:
-                    Prefs.setGapless(this, !Prefs.gapless(this));
-                    Toast.makeText(this, getString(R.string.gapless)
-                            + (Prefs.gapless(this) ? " · On" : " · Off"), Toast.LENGTH_SHORT).show();
-                    renderSettings();
-                    break;
-                case 3:
-                    timerDialog();
-                    break;
-                case 4:
-                    speedDialog();
-                    break;
-                case 5:
                     excludedFoldersDialog();
                     break;
-                case 6:
+                case 2:
                     exportBackup();
                     break;
-                case 7:
+                case 3:
                     restoreFlow();
                     break;
-                case 8:
+                case 4:
                     aboutDialog();
                     break;
             }
