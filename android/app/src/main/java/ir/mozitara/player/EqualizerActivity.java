@@ -169,9 +169,10 @@ public class EqualizerActivity extends Activity {
             return;
         }
         attachedSession = EqualizerManager.currentSession();
+        eqVisual.setPlaying(true);
         EqualizerManager.startVisualizer(new Visualizer.OnDataCaptureListener() {
-            public void onWaveFormDataCapture(Visualizer v, byte[] w, int r) { eqVisual.setWave(w); }
-            public void onFftDataCapture(Visualizer v, byte[] f, int r) {}
+            public void onWaveFormDataCapture(Visualizer v, byte[] w, int r) {}
+            public void onFftDataCapture(Visualizer v, byte[] f, int r) { eqVisual.setSpectrum(f); }
         }, Visualizer.getMaxCaptureRate() / 2);
     }
 

@@ -9,7 +9,7 @@ Everything runs on your device. No internet permission, no accounts, no tracking
 
 - **Library** — Songs, Albums, Artists, Genres, Folders, Favorites, Recent, Most Played
 - **Playlists** — unlimited local playlists; add via long-press anywhere
-- **Now Playing** — big album art, seek bar, shuffle & repeat (off / all / one), share, favorites
+- **Now Playing** — six Ultra designs (Pulse circle, Hi-Res card, Vinyl turntable, Moonlight, Neon Triangle, Ultra mist) with a live spectrum, switchable from the style menu; seek bar, shuffle & repeat (off / all / one), Next Song card, favorites
 - **Play queue** — reorder-free queue view: tap to jump, long-press to remove, "play next" from anywhere
 - **Crossfade** — smooth 4-second fade between tracks (toggle in Settings)
 - **Gapless playback** — pre-rolled seamless track handover (toggle in Settings)
@@ -43,7 +43,9 @@ Releases are built automatically by GitHub Actions on every tag (`v*`). Feature 
 
 Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
 
-Musitra v1.4.0 · Built for Tractor Ultras — Bayraqchilar
+Musitra v1.9.0 · Built for Tractor Ultras — Bayraqchilar
+
+> v1.9.0: Now Playing rebuilt from scratch around a single canvas stage — six new Ultra designs (Pulse, Hi-Res Card, Vinyl with animated tonearm, Moonlight, Neon Triangle, Ultra), real FFT spectrum, immersive status bar, Next Song card and a unified style/actions menu.
 
 > v1.4.0: redesigned Now Playing interface, persistent presentation modes (Classic Ultra, Immersive, Spectrum, Lyrics, Vinyl, Artwork Cinema, Minimal, Dynamic Glow, Waveform), live FFT spectrum and waveform rendering, animated vinyl and artwork glow, service-confirmed transport state, and feature-branch APK builds.
 

@@ -8,60 +8,68 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
-import android.graphics.Outline;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.media.audiofx.Visualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
-import android.view.ViewOutlineProvider;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.PopupMenu;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
-import android.view.animation.LinearInterpolator;
 
 import java.util.Locale;
 
-/** Full-screen offline player with persistent presentation modes and service-driven state. */
+/**
+ * Full-screen offline player. One layout, six "Ultra" presentations painted by
+ * {@link NowPlayingStageView}; the controls on top re-arrange themselves per style.
+ */
 public class NowPlayingActivity extends Activity {
 
-    private static final String[] MODES = {
-            "Neon Visualizer", "Ultra Glass", "Vinyl", "Moonlight", "Cyber Ultra", "Dark Minimal"
+    static final String[] MODES = {
+            "Pulse", "Hi-Res Card", "Vinyl", "Moonlight", "Neon Triangle", "Ultra"
     };
 
-    private ImageView npArt;
-    private TextView npTitle, npArtist, npElapsed, npTotal, npMode;
+    private static final int A_FAV = 1, A_QUEUE = 2, A_LYRICS = 3, A_MORE = 4, A_EQ = 5, A_STAR = 6, A_TIMER = 7;
+    /** Which four buttons the bottom bar shows per style (empty = style uses the Next Song card). */
+    private static final int[][] ACTIONS = {
+            {A_FAV, A_QUEUE, A_LYRICS, A_MORE},
+            {A_FAV, A_QUEUE, A_EQ, A_MORE},
+            {A_EQ, A_STAR, A_TIMER, A_QUEUE},
+            {},
+            {A_FAV, A_QUEUE, A_EQ, A_MORE},
+            {}
+    };
+
+    private NowPlayingStageView stage;
+    private TextView npTitle, npArtist, npElapsed, npTotal, nextTitle;
     private SeekBar npSeek;
-    private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
-    private View modeButton;
-    private VisualizerView visualizer;
-    private PlayerAuraView playerAura;
-    private View artFrame, secondaryActions, artOverlay, playerRoot, trackInfoRow, transportRow, timeRow;
-    private LinearLayout contentColumn;
+    private ImageButton btnPlay, btnShuffle, btnRepeat, btnFavInline, btnMenu;
+    private ImageButton[] act = new ImageButton[4];
+    private ImageView nextThumb;
+    private View btnMode, actionBar, nextCard, stageSpace, npColumn;
+    private TextView btnModeText;
+    private VisualizerView strip;
+
     private volatile boolean seeking;
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private long lastAlbumId = -1;
-    private long lastSongId = -1;
-    private ObjectAnimator vinylAnimator;
-    private ValueAnimator glowAnimator;
-    private int currentMode = -1;
+    private long lastSongId = -1, lastNextId = -2;
+    private int currentMode = 0;
     private boolean visualizerRunning;
+    private int bgColor, primary, rippleRes;
 
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            bindAll();
+            bindTime();
             ui.postDelayed(this, 500);
         }
     };
@@ -69,64 +77,71 @@ public class NowPlayingActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         setTheme(Prefs.styleRes(this));
         super.onCreate(b);
-        currentMode = Prefs.playerMode(this);
-        setContentView(layoutForMode(currentMode));
-        playerRoot = findViewById(android.R.id.content);
+        // The player is always a dark, immersive screen (even in the Light theme).
+        primary = color(R.attr.mzPrimary);
+        android.util.TypedValue rv = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, rv, true);
+        rippleRes = rv.resourceId;
+        bgColor = Prefs.theme(this) == 3 ? 0xFF08080A : color(R.attr.mzBg);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(bgColor);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
-        npArt = findViewById(R.id.npArt);
+        setContentView(R.layout.activity_now_playing);
+        View root = findViewById(R.id.npRoot);
+        root.setBackgroundColor(bgColor);
+        npColumn = findViewById(R.id.npColumn);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            npColumn.setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
+            return insets;
+        });
+        root.requestApplyInsets();
+
+        stage = findViewById(R.id.stage);
+        stage.setColors(bgColor, primary);
+        stageSpace = findViewById(R.id.stageSpace);
+        stageSpace.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) ->
+                stage.setRegion(v.getTop(), v.getBottom()));
+
         npTitle = findViewById(R.id.npTitle);
         npArtist = findViewById(R.id.npArtist);
         npElapsed = findViewById(R.id.npElapsed);
         npTotal = findViewById(R.id.npTotal);
-        npMode = findViewById(R.id.npMode);
         npSeek = findViewById(R.id.npSeek);
         btnPlay = findViewById(R.id.btnPlay);
         btnShuffle = findViewById(R.id.btnShuffle);
         btnRepeat = findViewById(R.id.btnRepeat);
-        btnFav = findViewById(R.id.btnFav);
-        modeButton = findViewById(R.id.btnMode);
-        visualizer = findViewById(R.id.npVisualizer);
-        playerAura = findViewById(R.id.playerAura);
-        artFrame = findViewById(R.id.artFrame);
-        artOverlay = findViewById(R.id.artOverlay);
-        secondaryActions = findViewById(R.id.secondaryActions);
-        contentColumn = findViewById(R.id.playerContent);
-        trackInfoRow = findViewById(R.id.trackInfoRow);
-        transportRow = findViewById(R.id.transportRow);
-        timeRow = findViewById(R.id.timeRow);
-
-        modeButton.setOnClickListener(v -> {
-            PopupMenu menu = new PopupMenu(this, modeButton);
-            for (int i = 0; i < MODES.length; i++) menu.getMenu().add(0, i, i, MODES[i]);
-            menu.setOnMenuItemClickListener(item -> {
-                int position = item.getItemId();
-                if (position != currentMode) {
-                    currentMode = position;
-                    Prefs.setPlayerMode(this, position);
-                    recreate();
-                }
-                return true;
-            });
-            menu.show();
-        });
+        btnFavInline = findViewById(R.id.btnFavInline);
+        btnMenu = findViewById(R.id.btnMenu);
+        btnMode = findViewById(R.id.btnMode);
+        btnModeText = findViewById(R.id.btnModeText);
+        strip = findViewById(R.id.npVisualizer);
+        strip.setColor(primary);
+        actionBar = findViewById(R.id.actionBar);
+        nextCard = findViewById(R.id.nextCard);
+        nextThumb = findViewById(R.id.nextThumb);
+        nextTitle = findViewById(R.id.nextTitle);
+        act[0] = findViewById(R.id.act1);
+        act[1] = findViewById(R.id.act2);
+        act[2] = findViewById(R.id.act3);
+        act[3] = findViewById(R.id.act4);
+        nextThumb.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        btnMenu.setOnClickListener(v -> showMenu(btnMenu));
+        btnMode.setOnClickListener(v -> showMenu(btnMode));
         btnPlay.setOnClickListener(v -> svc(PlayerService.ACT_PLAY_PAUSE));
         findViewById(R.id.btnNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));
         findViewById(R.id.btnPrev).setOnClickListener(v -> svc(PlayerService.ACT_PREV));
-        findViewById(R.id.btnEq).setOnClickListener(v -> startActivity(new Intent(this, EqualizerActivity.class)));
-        findViewById(R.id.btnQueue).setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
-        findViewById(R.id.btnShare).setOnClickListener(v -> shareCurrent());
         btnShuffle.setOnClickListener(v -> svc(PlayerService.ACT_SHUFFLE));
         btnRepeat.setOnClickListener(v -> svc(PlayerService.ACT_REPEAT));
-        btnFav.setOnClickListener(v -> {
-            PlayerService.State st = PlayerService.state();
-            if (st.songId() > 0) Store.toggleFav(this, st.songId());
-            bindFav();
-        });
-        findViewById(R.id.btnTimer).setOnClickListener(v -> timerDialog());
-        findViewById(R.id.btnLyrics).setOnClickListener(v -> startActivity(new Intent(this, LyricsActivity.class)));
-        findViewById(R.id.btnSpeed).setOnClickListener(v -> speedDialog());
+        btnFavInline.setOnClickListener(v -> toggleFav());
+        nextCard.setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
+        for (int i = 0; i < act.length; i++) {
+            final int slot = i;
+            act[i].setOnClickListener(v -> doAction(ACTIONS[currentMode][slot], v));
+        }
 
         npSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
@@ -138,8 +153,13 @@ public class NowPlayingActivity extends Activity {
                 svcSeek(s.getProgress());
             }
         });
+
+        currentMode = Prefs.playerMode(this);
+        applyMode(currentMode);
         bindAll();
     }
+
+    // ------------------------------------------------------------------ service helpers
 
     private void svc(String action) {
         startService(new Intent(this, PlayerService.class).setAction(action));
@@ -150,12 +170,138 @@ public class NowPlayingActivity extends Activity {
                 .setAction(PlayerService.ACT_SEEK_TO).putExtra("pos", position));
     }
 
+    // ------------------------------------------------------------------ style switching
+
+    private void applyMode(int mode) {
+        currentMode = Math.max(0, Math.min(MODES.length - 1, mode));
+        final boolean ultra = currentMode == 5;
+        stage.setMode(currentMode);
+        btnMenu.setVisibility(ultra ? View.GONE : View.VISIBLE);
+        btnMode.setVisibility(ultra ? View.VISIBLE : View.GONE);
+        btnModeText.setText(MODES[currentMode]);
+        btnFavInline.setVisibility(ultra ? View.VISIBLE : View.GONE);
+        int g = ultra ? Gravity.START : Gravity.CENTER_HORIZONTAL;
+        npTitle.setGravity(g);
+        npArtist.setGravity(g);
+        strip.setVisibility(currentMode == 1 ? View.VISIBLE : View.GONE);
+
+        int[] slots = ACTIONS[currentMode];
+        actionBar.setVisibility(slots.length > 0 ? View.VISIBLE : View.GONE);
+        nextCard.setVisibility(slots.length == 0 ? View.VISIBLE : View.GONE);
+
+        boolean ring = currentMode == 3 || currentMode == 4;
+        btnPlay.setBackgroundResource(ring ? R.drawable.bg_play_ring : R.drawable.bg_round_play);
+        if (Build.VERSION.SDK_INT >= 28) {
+            btnPlay.setOutlineSpotShadowColor(primary);
+            btnPlay.setOutlineAmbientShadowColor(primary);
+        }
+        bindActions();
+        lastNextId = -2;
+        bindAll();
+    }
+
+    private void bindActions() {
+        PlayerService.State st = PlayerService.state();
+        boolean fav = st.songId() > 0 && Store.isFav(this, st.songId());
+        int[] slots = ACTIONS[currentMode];
+        for (int i = 0; i < act.length; i++) {
+            if (i >= slots.length) { act[i].setVisibility(View.GONE); continue; }
+            act[i].setVisibility(View.VISIBLE);
+            int a = slots[i];
+            int icon;
+            int tint = Color.WHITE;
+            boolean active = false;
+            switch (a) {
+                case A_FAV: icon = fav ? R.drawable.ic_heart : R.drawable.ic_heart_o; if (fav) tint = primary; break;
+                case A_STAR: icon = fav ? R.drawable.ic_star : R.drawable.ic_star_o; if (fav) tint = primary; break;
+                case A_QUEUE: icon = R.drawable.ic_queue; break;
+                case A_LYRICS: icon = R.drawable.ic_lyrics; break;
+                case A_EQ:
+                    icon = R.drawable.ic_eq;
+                    if (currentMode == 2 || currentMode == 4) { tint = primary; active = currentMode == 4; }
+                    break;
+                case A_TIMER: icon = R.drawable.ic_timer; break;
+                default: icon = R.drawable.ic_more_h; break;
+            }
+            act[i].setImageResource(icon);
+            act[i].setImageTintList(ColorStateList.valueOf(tint));
+            act[i].setBackgroundResource(active ? R.drawable.bg_action_active : rippleRes);
+        }
+        btnFavInline.setImageResource(fav ? R.drawable.ic_heart : R.drawable.ic_heart_o);
+        btnFavInline.setImageTintList(ColorStateList.valueOf(fav ? primary : Color.WHITE));
+    }
+
+    // ------------------------------------------------------------------ actions / menu
+
+    private void doAction(int a, View anchor) {
+        switch (a) {
+            case A_FAV:
+            case A_STAR: toggleFav(); break;
+            case A_QUEUE: startActivity(new Intent(this, QueueActivity.class)); break;
+            case A_LYRICS: startActivity(new Intent(this, LyricsActivity.class)); break;
+            case A_EQ: startActivity(new Intent(this, EqualizerActivity.class)); break;
+            case A_TIMER: timerDialog(); break;
+            case A_MORE: showMenu(anchor); break;
+            default: break;
+        }
+    }
+
+    private void toggleFav() {
+        PlayerService.State st = PlayerService.state();
+        if (st.songId() > 0) Store.toggleFav(this, st.songId());
+        bindActions();
+    }
+
+    private void showMenu(View anchor) {
+        PlayerService.State st = PlayerService.state();
+        boolean fav = st.songId() > 0 && Store.isFav(this, st.songId());
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 0, 0, fav ? "Remove from favorites" : "Add to favorites");
+        menu.getMenu().add(0, 1, 1, "Style · " + MODES[currentMode]);
+        menu.getMenu().add(0, 2, 2, "Lyrics");
+        menu.getMenu().add(0, 3, 3, "Equalizer");
+        menu.getMenu().add(0, 4, 4, "Play queue");
+        menu.getMenu().add(0, 5, 5, "Sleep timer");
+        menu.getMenu().add(0, 6, 6, String.format(Locale.US, "Playback speed · %.2f×", Prefs.speedPct(this) / 100f));
+        menu.getMenu().add(0, 7, 7, "Share");
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 0: toggleFav(); break;
+                case 1: styleDialog(); break;
+                case 2: startActivity(new Intent(this, LyricsActivity.class)); break;
+                case 3: startActivity(new Intent(this, EqualizerActivity.class)); break;
+                case 4: startActivity(new Intent(this, QueueActivity.class)); break;
+                case 5: timerDialog(); break;
+                case 6: speedDialog(); break;
+                default: shareCurrent(); break;
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void styleDialog() {
+        new AlertDialog.Builder(this).setTitle("Now Playing style")
+                .setSingleChoiceItems(MODES, currentMode, (d, which) -> {
+                    d.dismiss();
+                    if (which != currentMode) {
+                        Prefs.setPlayerMode(this, which);
+                        applyMode(which);
+                    }
+                }).show();
+    }
+
+    // ------------------------------------------------------------------ binding
+
     private void bindAll() {
         PlayerService.State st = PlayerService.state();
         if (!st.hasQueue()) {
             npTitle.setText("Choose a track");
             npArtist.setText("Your music library is waiting");
-            npArt.setImageResource(R.drawable.mz_default_art);
+            if (lastSongId != -9) {
+                lastSongId = -9;
+                stage.setArt(BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art));
+            }
             btnPlay.setEnabled(false);
             return;
         }
@@ -164,35 +310,47 @@ public class NowPlayingActivity extends Activity {
         if (song == null) song = MusicLibrary.byId(st.songId());
         npTitle.setText(song == null ? "Loading track…" : song.title);
         npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
-        npMode.setText(modeText(st));
-        ((TextView) modeButton).setText("STYLE · " + MODES[Math.max(0, Math.min(MODES.length - 1, currentMode))]);
         npSeek.setMax(Math.max(1, st.duration));
         bindTime();
         npTotal.setText(Util.fmtTime(st.duration));
-        ((TextView) findViewById(R.id.btnSpeed)).setText(
-                String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
         btnPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
         btnPlay.setContentDescription(getString(st.playing ? R.string.pause_desc : R.string.play_desc));
-        btnShuffle.setColorFilter(st.shuffle ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
-        if (st.repeat == 0) {
-            btnRepeat.setImageResource(R.drawable.ic_repeat);
-            btnRepeat.setColorFilter(color(R.attr.mzTextSub));
-        } else {
-            btnRepeat.setImageResource(st.repeat == 1 ? R.drawable.ic_repeat : R.drawable.ic_repeat_one);
-            btnRepeat.setColorFilter(color(R.attr.mzPrimary));
-        }
+        btnShuffle.setImageTintList(ColorStateList.valueOf(st.shuffle ? primary : Color.WHITE));
+        btnRepeat.setImageResource(st.repeat == 2 ? R.drawable.ic_repeat_one : R.drawable.ic_repeat);
+        btnRepeat.setImageTintList(ColorStateList.valueOf(st.repeat == 0 ? Color.WHITE : primary));
+        btnRepeat.setAlpha(st.repeat == 0 ? 0.85f : 1f);
+        btnShuffle.setAlpha(st.shuffle ? 1f : 0.85f);
+
         if (st.songId() != lastSongId) {
             lastSongId = st.songId();
-            lastAlbumId = st.albumId();
             MusicLibrary.Song current = st.song();
             Bitmap bm = current != null ? MusicLibrary.artForSong(this, current, 900)
-                    : (lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null);
-            npArt.setImageBitmap(bm != null ? bm : android.graphics.BitmapFactory.decodeResource(
-                    getResources(), R.drawable.mz_default_art));
+                    : (st.albumId() > 0 ? MusicLibrary.art(this, st.albumId(), 900) : null);
+            stage.setArt(bm != null ? bm : BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art));
+            bindActions();
         }
-        bindFav();
-        updateVinyl(st.playing);
-        if (playerAura != null) playerAura.setPlaying(st.playing);
+        bindNext(st);
+        stage.setPlaying(st.playing);
+        strip.setPlaying(st.playing);
+        if (Build.VERSION.SDK_INT >= 23 && !visualizerRunning && isForeground()) startVisualizer();
+    }
+
+    private boolean isForeground() { return rx != null; }
+
+    private void bindNext(PlayerService.State st) {
+        if (nextCard.getVisibility() != View.VISIBLE) return;
+        long id = st.nextIndex >= 0 && st.nextIndex < st.ids.size() ? st.ids.get(st.nextIndex) : -1;
+        if (id == lastNextId) return;
+        lastNextId = id;
+        MusicLibrary.Song next = id > 0 ? MusicLibrary.byId(id) : null;
+        if (next == null) {
+            nextTitle.setText("End of queue");
+            nextThumb.setImageResource(R.drawable.mz_default_art);
+            return;
+        }
+        nextTitle.setText(next.title + " — " + next.artist);
+        Bitmap bm = MusicLibrary.artForSong(this, next, 160);
+        if (bm != null) nextThumb.setImageBitmap(bm); else nextThumb.setImageResource(R.drawable.mz_default_art);
     }
 
     private void bindTime() {
@@ -206,122 +364,29 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    private String modeText(PlayerService.State st) {
-        String r = st.repeat == 0 ? "Repeat off" : st.repeat == 1 ? "Repeat all" : "Repeat one";
-        return st.shuffle ? "Shuffle · " + r : r;
-    }
-
-    private void bindFav() {
-        PlayerService.State st = PlayerService.state();
-        boolean fav = st.songId() > 0 && Store.isFav(this, st.songId());
-        btnFav.setImageResource(fav ? R.drawable.ic_heart : R.drawable.ic_heart_o);
-        btnFav.setColorFilter(fav ? color(R.attr.mzPrimary) : color(R.attr.mzTextSub));
-    }
-
-    private int layoutForMode(int mode) {
-        switch (mode) {
-            case 0: return R.layout.activity_now_playing_neon;
-            case 1: return R.layout.activity_now_playing_glass;
-            case 2: return R.layout.activity_now_playing_vinyl;
-            case 3: return R.layout.activity_now_playing_moonlight;
-            case 4: return R.layout.activity_now_playing_cyber;
-            default: return R.layout.activity_now_playing_minimal;
-        }
-    }
-
-    private void applyMode(int mode) {
-        currentMode = Math.max(0, Math.min(MODES.length - 1, mode));
-        ((TextView) modeButton).setText("STYLE · " + MODES[currentMode]);
-        boolean showVisualizer = currentMode == 0 || currentMode == 4;
-        if (visualizer != null) {
-            visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
-            visualizer.setColor(color(R.attr.mzPrimary));
-        }
-        final boolean vinyl = currentMode == 2;
-        npArt.setClipToOutline(true);
-        npArt.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View view, Outline outline) {
-                if (vinyl) outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                else outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
-                        Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 16 : 24));
-            }
-        });
-        artFrame.invalidateOutline();
-        if (currentMode == 2 || currentMode == 3) {
-            npTitle.setGravity(android.view.Gravity.CENTER);
-            npArtist.setGravity(android.view.Gravity.CENTER);
-        } else {
-            npTitle.setGravity(android.view.Gravity.START);
-            npArtist.setGravity(android.view.Gravity.START);
-        }
-        if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
-        if (showVisualizer) startVisualizer(); else stopVisualizer();
-        updateVinyl(PlayerService.state().playing);
-        bindAll();
-    }
-    private void updateVinyl(boolean playing) {
-        if (currentMode != 2) {
-            if (vinylAnimator != null) vinylAnimator.cancel();
-            artFrame.setRotation(0f);
-            return;
-        }
-        if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
-            vinylAnimator = ObjectAnimator.ofFloat(artFrame, View.ROTATION, artFrame.getRotation(), artFrame.getRotation() + 360f);
-            vinylAnimator.setDuration(18000);
-            vinylAnimator.setInterpolator(new LinearInterpolator());
-            vinylAnimator.setRepeatCount(ValueAnimator.INFINITE);
-            vinylAnimator.start();
-        } else if (!playing && vinylAnimator != null) vinylAnimator.pause();
-    }
+    // ------------------------------------------------------------------ visualizer
 
     private void startVisualizer() {
         if (visualizerRunning) return;
-        if (visualizer == null) return;
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            visualizer.setVisibility(View.GONE);
-            return;
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return; // no microphone permission: the stage animates itself instead
         }
         visualizerRunning = EqualizerManager.startVisualizer(new Visualizer.OnDataCaptureListener() {
-            @Override public void onWaveFormDataCapture(Visualizer v, byte[] wave, int rate) {
-                if (visualizer != null && (currentMode == 0 || currentMode == 4)) visualizer.setWave(wave);
-            }
+            @Override public void onWaveFormDataCapture(Visualizer v, byte[] wave, int rate) { }
             @Override public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                if (visualizer != null && (currentMode == 0 || currentMode == 4)) visualizer.setSpectrum(fft);
+                stage.setSpectrum(fft);
+                if (currentMode == 1) strip.setSpectrum(fft);
             }
         }, Visualizer.getMaxCaptureRate() / 2);
-        if (!visualizerRunning) visualizer.setVisibility(View.GONE);
-    }
-
-    private void startGlow() {
-        if (glowAnimator != null && glowAnimator.isRunning()) return;
-        glowAnimator = ValueAnimator.ofFloat(Util.dp(this, 8), Util.dp(this, 26));
-        glowAnimator.setDuration(1100);
-        glowAnimator.setRepeatMode(ValueAnimator.REVERSE);
-        glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
-        glowAnimator.addUpdateListener(a -> {
-            float pulse = (Float) a.getAnimatedValue();
-            artFrame.setElevation(pulse);
-            float scale = 1f + ((pulse / Util.dp(this, 26f)) * 0.012f);
-            npArt.setScaleX(scale);
-            npArt.setScaleY(scale);
-        });
-        glowAnimator.start();
-    }
-
-    private void stopGlow() {
-        if (glowAnimator != null) {
-            glowAnimator.cancel();
-            glowAnimator = null;
-        }
-        if (artFrame != null) artFrame.setElevation(Util.dp(this, 10));
-        if (npArt != null) { npArt.setScaleX(1f); npArt.setScaleY(1f); }
     }
 
     private void stopVisualizer() {
         if (visualizerRunning) EqualizerManager.stopVisualizer();
         visualizerRunning = false;
-        if (visualizer != null) visualizer.setWave(null);
     }
+
+    // ------------------------------------------------------------------ misc
 
     private int color(int attr) {
         android.util.TypedValue tv = new android.util.TypedValue();
@@ -374,8 +439,6 @@ public class NowPlayingActivity extends Activity {
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
                     Prefs.setSpeed(this, sb.getProgress() + 50);
                     svc(PlayerService.ACT_SPEED);
-                    ((TextView) findViewById(R.id.btnSpeed)).setText(
-                            String.format(Locale.US, "%.2f×", Prefs.speedPct(this) / 100f));
                 })
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
@@ -387,10 +450,10 @@ public class NowPlayingActivity extends Activity {
         };
         Util.registerLocal(this, rx, new IntentFilter(PlayerService.BCAST_STATE));
         bindAll();
+        bindActions();
         ui.removeCallbacks(uiTick);
         ui.postDelayed(uiTick, 400);
-        currentMode = Prefs.playerMode(this);
-        applyMode(currentMode);
+        startVisualizer();
     }
 
     @Override protected void onPause() {
@@ -398,12 +461,5 @@ public class NowPlayingActivity extends Activity {
         ui.removeCallbacks(uiTick);
         if (rx != null) { unregisterReceiver(rx); rx = null; }
         stopVisualizer();
-        if (vinylAnimator != null) vinylAnimator.pause();
-    }
-
-    @Override protected void onDestroy() {
-        if (vinylAnimator != null) vinylAnimator.cancel();
-        stopGlow();
-        super.onDestroy();
     }
 }

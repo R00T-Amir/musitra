@@ -205,7 +205,7 @@ public final class EqualizerManager {
         try {
             vis = new Visualizer(sessionId);
             vis.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
-            vis.setDataCaptureListener(l, rate, true, false);
+            vis.setDataCaptureListener(l, rate, false, true);
             vis.setEnabled(true);
             return true;
         } catch (Exception e) {
