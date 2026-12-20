@@ -151,6 +151,11 @@ public final class MusicLibrary {
         String key = "song:" + song.id + "@" + size;
         Bitmap hit = ART.get(key);
         if (hit != null) return hit;
+        Bitmap albumCover = art(c, song.albumId, size);
+        if (albumCover != null) {
+            ART.put(key, albumCover);
+            return albumCover;
+        }
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {
             Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id);
