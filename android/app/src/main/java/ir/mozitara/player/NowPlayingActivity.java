@@ -46,6 +46,7 @@ public class NowPlayingActivity extends Activity {
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
     private View modeButton;
     private VisualizerView visualizer;
+    private PlayerAuraView playerAura;
     private View artFrame, secondaryActions, artOverlay, playerRoot, trackInfoRow, transportRow, timeRow;
     private LinearLayout contentColumn;
     private volatile boolean seeking;
@@ -85,6 +86,7 @@ public class NowPlayingActivity extends Activity {
         btnFav = findViewById(R.id.btnFav);
         modeButton = findViewById(R.id.btnMode);
         visualizer = findViewById(R.id.npVisualizer);
+        playerAura = findViewById(R.id.playerAura);
         artFrame = findViewById(R.id.artFrame);
         artOverlay = findViewById(R.id.artOverlay);
         secondaryActions = findViewById(R.id.secondaryActions);
@@ -190,6 +192,7 @@ public class NowPlayingActivity extends Activity {
         }
         bindFav();
         updateVinyl(st.playing);
+        if (playerAura != null) playerAura.setPlaying(st.playing);
     }
 
     private void bindTime() {
@@ -243,7 +246,7 @@ public class NowPlayingActivity extends Activity {
                         Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 16 : 24));
             }
         });
-        npArt.invalidateOutline();
+        artFrame.invalidateOutline();
         if (currentMode == 2 || currentMode == 3) {
             npTitle.setGravity(android.view.Gravity.CENTER);
             npArtist.setGravity(android.view.Gravity.CENTER);
