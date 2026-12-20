@@ -37,13 +37,15 @@ Everything runs on your device. No internet permission, no accounts, no tracking
 gradle -p android assembleRelease
 ```
 
-Releases are built automatically by GitHub Actions on every tag (`v*`).
+Releases are built automatically by GitHub Actions on every tag (`v*`). Feature branches also build APK artifacts for validation.
 
 ## Tech
 
 Pure Android (Java) — no third-party dependencies, `minSdk 24`, `targetSdk 34`.
 
-Musitra v1.2.0 · Built for Tractor Ultras — Bayraqchilar
+Musitra v1.4.0 · Built for Tractor Ultras — Bayraqchilar
+
+> v1.4.0: redesigned Now Playing interface, persistent presentation modes (Classic Ultra, Immersive, Spectrum, Lyrics, Vinyl, Artwork Cinema, Minimal, Dynamic Glow, Waveform), live FFT spectrum and waveform rendering, animated vinyl and artwork glow, service-confirmed transport state, and feature-branch APK builds.
 
 > v1.2.0: media-style notification & lockscreen controls (with seekbar and album art),
 > shuffle + repeat off/all/one persisted between sessions, correct album-art URIs,
