@@ -238,13 +238,24 @@ public final class NowPlayingStageView extends View {
         }
     }
 
+    private float redShadowWave() {
+        // A slow organic breathing layer keeps the red atmosphere alive between detected beats.
+        return 0.5f + 0.5f * (float) Math.sin(time * 1.65f
+                + bass * 2.4f + adaptiveState.energy * 1.3f);
+    }
+
     private void drawBackdrop(Canvas c, int w, int h) {
+        float wave = redShadowWave();
+        float redDrive = 0.48f * adaptiveState.glowIntensity
+                + 0.30f * adaptiveState.beatPulse
+                + 0.22f * wave;
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) (100 + 120 * adaptiveState.glowIntensity));
+        p.setAlpha((int) Math.max(0f, Math.min(255f, 72f + 183f * redDrive)));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
-        p.setAlpha(255);
+        float edgeDrive = 0.45f * bass + 0.35f * adaptiveState.beatPulse + 0.20f * wave;
+        p.setAlpha((int) (95f + 150f * edgeDrive));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
     }
@@ -520,11 +531,16 @@ public final class NowPlayingStageView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x44000000);
         c.drawRect(rect, p);
+        float shadowWave = redShadowWave();
         p.setShader(mistLeft);
-        p.setAlpha((int) (145 + 85 * bass * energy + 25 * adaptiveState.beatPulse));
+        float leftDrive = 0.52f * bass * energy
+                + 0.28f * adaptiveState.beatPulse + 0.20f * shadowWave;
+        p.setAlpha((int) (105f + 145f * leftDrive));
         c.drawRect(rect, p);
         p.setShader(mistRight);
-        p.setAlpha(255);
+        float rightDrive = 0.38f * adaptiveState.mids
+                + 0.34f * adaptiveState.energy + 0.28f * shadowWave;
+        p.setAlpha((int) (105f + 145f * rightDrive));
         c.drawRect(rect, p);
         p.setShader(scrimTop);
         c.drawRect(rect, p);
