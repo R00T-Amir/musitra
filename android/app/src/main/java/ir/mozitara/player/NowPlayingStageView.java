@@ -246,17 +246,15 @@ public final class NowPlayingStageView extends View {
 
     private void drawBackdrop(Canvas c, int w, int h) {
         float wave = redShadowWave();
-        float redDrive = 0.38f * adaptiveState.glowIntensity
-                + 0.22f * adaptiveState.beatPulse
-                + 0.28f * adaptiveState.bassImpact
-                + 0.12f * wave;
+        float redDrive = 0.48f * adaptiveState.glowIntensity
+                + 0.30f * adaptiveState.beatPulse
+                + 0.22f * wave;
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
         p.setAlpha((int) Math.max(0f, Math.min(255f, 72f + 183f * redDrive)));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
-        float edgeDrive = 0.34f * bass + 0.28f * adaptiveState.beatPulse
-                + 0.28f * adaptiveState.bassImpact + 0.10f * wave;
+        float edgeDrive = 0.45f * bass + 0.35f * adaptiveState.beatPulse + 0.20f * wave;
         p.setAlpha((int) (95f + 150f * edgeDrive));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
@@ -535,9 +533,8 @@ public final class NowPlayingStageView extends View {
         c.drawRect(rect, p);
         float shadowWave = redShadowWave();
         p.setShader(mistLeft);
-        float leftDrive = 0.38f * bass * energy
-                + 0.34f * adaptiveState.bassImpact
-                + 0.18f * adaptiveState.beatPulse + 0.10f * shadowWave;
+        float leftDrive = 0.52f * bass * energy
+                + 0.28f * adaptiveState.beatPulse + 0.20f * shadowWave;
         p.setAlpha((int) (105f + 145f * leftDrive));
         c.drawRect(rect, p);
         p.setShader(mistRight);
