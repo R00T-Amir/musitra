@@ -43,6 +43,15 @@ public class VisualizerView extends View {
         postInvalidateOnAnimation();
     }
 
+    /** Updates the spectrum from PCM decoded from the current track file. */
+    public void setBands(float[] values) {
+        if (values == null || values.length < bands.length) return;
+        System.arraycopy(values, 0, target, 0, bands.length);
+        adaptive.onBands(values);
+        lastFftMs = System.currentTimeMillis();
+        postInvalidateOnAnimation();
+    }
+
     /** Maps raw Visualizer FFT bytes onto {@code out.length} log-spaced 0..1 bands. */
     public static void fftToBands(byte[] fft, float[] out) {
         int n = out.length;
@@ -77,12 +86,12 @@ public class VisualizerView extends View {
         time += dt;
         adaptiveState = adaptive.update(dt, playing);
         float energyTarget = adaptiveState.hasSignal
-                ? 0.16f + adaptiveState.energy * 0.84f : (playing ? 1f : 0.12f);
+                ? 0.16f + adaptiveState.energy * 0.84f : 0.12f;
         energy += (energyTarget - energy) * Math.min(1f, dt * 4f);
         boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
         float rise = 1f - (float) Math.exp(-dt * 20f), fall = 1f - (float) Math.exp(-dt * 7f);
         for (int i = 0; i < bands.length; i++) {
-            float t = real ? target[i] : synthetic(i) * energy;
+            float t = real ? target[i] : 0.025f;
             if (real) t = Math.min(1f, t * adaptiveState.visualizerGain);
             bands[i] += (t - bands[i]) * (t > bands[i] ? rise : fall);
         }
