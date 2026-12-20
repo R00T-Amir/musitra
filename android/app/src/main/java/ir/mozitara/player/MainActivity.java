@@ -61,8 +61,9 @@ public class MainActivity extends Activity {
     private ImageButton miniPlay;
     private android.widget.ProgressBar miniProgress;
     private Button navLibrary, navSearch, navSettings, heroScan;
-    private View homeHero;
+    private View homeHero, homeFeed;
     private TextView homeSection;
+    private LinearLayout recentCards, playlistCards;
 
     private int tab = 0;
     private String category = "Songs";
@@ -107,6 +108,9 @@ public class MainActivity extends Activity {
         navSettings = findViewById(R.id.navSettings);
         homeHero = findViewById(R.id.homeHero);
         homeSection = findViewById(R.id.homeSection);
+        homeFeed = findViewById(R.id.homeFeed);
+        recentCards = findViewById(R.id.recentCards);
+        playlistCards = findViewById(R.id.playlistCards);
         heroScan = findViewById(R.id.heroScan);
         heroScan.setOnClickListener(v -> refresh());
 
@@ -144,6 +148,7 @@ public class MainActivity extends Activity {
         txtSearch.setVisibility(t == 1 ? View.VISIBLE : View.GONE);
         boolean showHomeHero = t == 0 && stack.isEmpty() && "Songs".equals(category);
         homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         chips.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         btnTopAction.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
@@ -197,10 +202,89 @@ public class MainActivity extends Activity {
         } else renderSettings();
     }
 
+    private void populateHomeFeed() {
+        recentCards.removeAllViews();
+        playlistCards.removeAllViews();
+        List<MusicLibrary.Song> recent = MusicLibrary.byIds(Store.recentIds(this, 8));
+        if (recent.isEmpty()) recent = MusicLibrary.songs().subList(0, Math.min(8, MusicLibrary.songs().size()));
+        for (int i = 0; i < recent.size(); i++) {
+            final int at = i;
+            MusicLibrary.Song song = recent.get(i);
+            LinearLayout card = feedCard(song.title, song.artist);
+            ImageView art = feedArt(song);
+            card.addView(art, new LinearLayout.LayoutParams(Util.dp(this, 88), Util.dp(this, 88)));
+            card.addView(feedLabel(song.title));
+            card.setOnClickListener(v -> playFrom(recent, at));
+            recentCards.addView(card);
+        }
+        if (recent.isEmpty()) recentCards.addView(feedEmpty("No tracks yet"));
+        List<Store.PList> lists = Store.playlists(this);
+        for (Store.PList playlist : lists) {
+            LinearLayout card = feedCard(playlist.name, playlist.ids.size() + " tracks");
+            List<MusicLibrary.Song> tracks = MusicLibrary.byIds(playlist.ids);
+            ImageView art = feedArt(tracks.isEmpty() ? null : tracks.get(0));
+            card.addView(art, new LinearLayout.LayoutParams(Util.dp(this, 88), Util.dp(this, 88)));
+            card.addView(feedLabel(playlist.name));
+            card.setOnClickListener(v -> {
+                Intent i = new Intent(this, PlaylistActivity.class);
+                i.putExtra("pid", playlist.id);
+                startActivity(i);
+            });
+            playlistCards.addView(card);
+        }
+        if (lists.isEmpty()) playlistCards.addView(feedEmpty("No playlists yet"));
+    }
+
+    private LinearLayout feedCard(String title, String subtitle) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        card.setPadding(Util.dp(this, 4), Util.dp(this, 3), Util.dp(this, 8), Util.dp(this, 2));
+        card.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                Util.dp(this, 100), ViewGroup.LayoutParams.MATCH_PARENT));
+        card.setContentDescription(title + " — " + subtitle);
+        return card;
+    }
+
+    private ImageView feedArt(MusicLibrary.Song song) {
+        ImageView art = new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setBackgroundResource(R.drawable.bg_ultra_surface);
+        Bitmap bm = song == null ? null : MusicLibrary.artForSong(this, song, 176);
+        art.setImageBitmap(bm != null ? bm : roundedDefault());
+        art.setClipToOutline(true);
+        return art;
+    }
+
+    private TextView feedLabel(String value) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(color(R.attr.mzTextMain));
+        t.setTextSize(10);
+        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        t.setPadding(0, Util.dp(this, 5), 0, 0);
+        return t;
+    }
+
+    private TextView feedEmpty(String value) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(color(R.attr.mzTextSub));
+        t.setTextSize(12);
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setPadding(Util.dp(this, 14), 0, Util.dp(this, 14), 0);
+        return t;
+    }
+
     private void renderLibrary() {
         boolean showHomeHero = stack.isEmpty() && "Songs".equals(category);
         homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(View.VISIBLE);
+        if (showHomeHero) populateHomeFeed();
         btnBack.setVisibility(stack.isEmpty() ? View.GONE : View.VISIBLE);
         String type = "cat";
         Object arg = category;
