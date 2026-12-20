@@ -374,7 +374,7 @@ public class MainActivity extends Activity {
             curSongs = MusicLibrary.byIds(p == null ? new ArrayList<>() : p.ids);
             list.setAdapter(new SongAdapter(curSongs, false));
         }
-        empty(list.getAdapter() == null || list.getAdapter().getCount() == 0);
+        empty(list.getAdapter() == null || list.getAdapter().getCount() <= list.getHeaderViewsCount());
     }
 
     private List<MusicLibrary.Group> albumGroups() {
@@ -463,7 +463,7 @@ public class MainActivity extends Activity {
     /* ---------- item interactions ---------- */
 
     private void onItemClick(int pos) {
-        if (pos < 0 || list.getAdapter() == null || pos >= list.getAdapter().getCount()) return;
+        if (pos < 0 || list.getAdapter() == null || pos >= list.getAdapter().getCount() - list.getHeaderViewsCount()) return;
         if (tab == 2) {
             switch (pos) {
                 case 0: {
