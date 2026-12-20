@@ -255,11 +255,11 @@ public final class NowPlayingStageView extends View {
                 + 0.30f * wave;
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) Math.max(0f, Math.min(255f, 92f + 163f * redDrive)));
+        p.setAlpha((int) Math.max(0f, Math.min(255f, 82f + 145f * redDrive)));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
         float edgeDrive = 0.48f * bass + 0.42f * adaptiveState.beatPulse + 0.26f * wave;
-        p.setAlpha((int) Math.min(255f, 112f + 158f * edgeDrive));
+        p.setAlpha((int) Math.min(255f, 100f + 140f * edgeDrive));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
     }
@@ -281,8 +281,8 @@ public final class NowPlayingStageView extends View {
         float cy = regionTop + (regionBottom - regionTop) * 0.52f;
         float r = Math.min(w * 0.30f, (regionBottom - regionTop) * 0.46f);
         float cx = w / 2f;
-        float breathe = 1f + 0.012f * bass * energy + 0.006f * adaptiveState.beatPulse;
-        float rr = r * breathe;
+        // Keep the album cover size fixed; only surrounding lighting reacts to music.
+        float rr = r;
 
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF050507);
@@ -532,19 +532,19 @@ public final class NowPlayingStageView extends View {
         p.setShader(mistLeft);
         float leftDrive = 0.52f * bass * energy
                 + 0.28f * adaptiveState.beatPulse + 0.20f * shadowWave;
-        p.setAlpha((int) (105f + 145f * leftDrive));
+        p.setAlpha((int) (94f + 130f * leftDrive));
         c.drawRect(rect, p);
         p.setShader(mistRight);
         float rightDrive = 0.38f * adaptiveState.mids
                 + 0.34f * adaptiveState.energy + 0.28f * shadowWave;
-        p.setAlpha((int) (105f + 145f * rightDrive));
+        p.setAlpha((int) (94f + 130f * rightDrive));
         c.drawRect(rect, p);
         p.setShader(scrimTop);
         c.drawRect(rect, p);
         p.setShader(scrimBottomHeavy);
         c.drawRect(rect, p);
         p.setShader(edgeGlow);
-        p.setAlpha((int) (130 + 120 * bass * energy));
+        p.setAlpha((int) (118 + 108 * bass * energy));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
         p.setAlpha(255);
