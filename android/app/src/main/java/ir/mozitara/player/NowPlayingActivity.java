@@ -70,10 +70,7 @@ public class NowPlayingActivity extends Activity {
 
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            // Broadcasts are the fast path, but reconcile the complete Now Playing UI
-            // against the authoritative player state as a fallback. This prevents a
-            // missed state broadcast from leaving title, artist or artwork stale.
-            bindAll();
+            bindTime();
             ui.postDelayed(this, 500);
         }
     };
