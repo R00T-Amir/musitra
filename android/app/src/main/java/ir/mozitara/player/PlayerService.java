@@ -523,9 +523,7 @@ public class PlayerService extends Service {
 
     private void resume() {
         requestFocus();
-        // The service may be recreated while the static queue state is still present.
-        // In that case there is no prepared MediaPlayer to resume; rebuild it from
-        // the current queue item instead of silently ignoring the play command.
+        // Recover if Android recreated the service while the queue state survived.
         if (mp == null) {
             playCurrent();
             return;
