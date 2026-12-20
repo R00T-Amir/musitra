@@ -2,17 +2,17 @@
 <resources>
     <!-- Ultras Red — dark -->
     <style name="Theme.Mozitara.Ultras" parent="android:Theme.Material.NoActionBar">
-        <item name="mzBg">#0B0B0D</item>
-        <item name="mzSurface">#17171B</item>
-        <item name="mzPrimary">#F0143D</item>
+        <item name="mzBg">#08080A</item>
+        <item name="mzSurface">#141418</item>
+        <item name="mzPrimary">#F3123F</item>
         <item name="mzTextMain">#F5F2F3</item>
         <item name="mzTextSub">#9B9AA0</item>
-        <item name="mzDivider">#29292F</item>
+        <item name="mzDivider">#26262C</item>
         <item name="mzChipOn">#E0102C</item>
         <item name="mzChipOff">#9B9AA0</item>
-        <item name="android:windowBackground">#121114</item>
-        <item name="android:statusBarColor">#121114</item>
-        <item name="android:navigationBarColor">#121114</item>
+        <item name="android:windowBackground">#08080A</item>
+        <item name="android:statusBarColor">#08080A</item>
+        <item name="android:navigationBarColor">#08080A</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
