@@ -120,7 +120,7 @@ public class PlayerService extends Service {
                 }
                 if (!fading && mp != null && Prefs.crossfade(PlayerService.this)
                         && ST.duration > XF_MS * 2 && ST.duration - ST.position <= XF_MS
-                        && !(ST.repeat == 0 && ST.index >= ST.ids.size() - 1)) {
+                        && (ST.repeat == 1 || hasFollowingTrack())) {
                     beginCrossfade();
                 }
             }
@@ -164,10 +164,19 @@ public class PlayerService extends Service {
         try {
             switch (act) {
                 case ACT_SET_QUEUE: {
-                    long[] arr = it.getLongArrayExtra("ids");
-                    int idx = it.getIntExtra("index", 0);
+                    long[] arr = it == null ? null : it.getLongArrayExtra("ids");
+                    if (arr == null || arr.length == 0) {
+                        stopAll();
+                        break;
+                    }
+                    int idx = Math.max(0, Math.min(it.getIntExtra("index", 0), arr.length - 1));
                     ST.ids.clear();
-                    for (long v : arr) ST.ids.add(v);
+                    for (long v : arr) if (v > 0) ST.ids.add(v);
+                    if (ST.ids.isEmpty()) {
+                        stopAll();
+                        break;
+                    }
+                    idx = Math.min(idx, ST.ids.size() - 1);
                     broken = 0;
                     rebuildOrder();
                     if (ST.shuffle) shuffleFrom(idx); else ST.index = idx;
@@ -316,7 +325,7 @@ public class PlayerService extends Service {
     /** Pre-roll the next track for seamless gapless handover. */
     private void prepareGapless() {
         if (!gaplessOn() || mp == null || ST.ids.isEmpty() || ST.repeat == 2) return;
-        if (ST.repeat == 0 && ST.index >= ST.ids.size() - 1) return;   // queue ends here
+        if (ST.repeat == 0 && !hasFollowingTrack()) return;   // queue ends here
         try {
             int n = order.indexOf(ST.index);
             n = n < 0 || n + 1 >= order.size() ? 0 : n + 1;
@@ -403,7 +412,7 @@ public class PlayerService extends Service {
             clearPendingNext();
         }
         if (ST.repeat == 2) { seek(0); resume(); return; }
-        boolean last = ST.index >= ST.ids.size() - 1;
+        boolean last = !hasFollowingTrack();
         if (ST.repeat == 1 || !last) next(false);
         else {
             ST.playing = false;
@@ -583,6 +592,12 @@ public class PlayerService extends Service {
     private void rebuildOrder() {
         order.clear();
         for (int i = 0; i < ST.ids.size(); i++) order.add(i);
+    }
+
+    /** Whether the current item has a successor in the active (possibly shuffled) order. */
+    private boolean hasFollowingTrack() {
+        int at = order.indexOf(ST.index);
+        return at >= 0 && at + 1 < order.size();
     }
 
     private void requestFocus() {
