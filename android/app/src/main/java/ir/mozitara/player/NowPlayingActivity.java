@@ -9,12 +9,15 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Outline;
+import android.graphics.Color;
 import android.media.audiofx.Visualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
@@ -33,8 +36,7 @@ import java.util.Locale;
 public class NowPlayingActivity extends Activity {
 
     private static final String[] MODES = {
-            "Classic Ultra", "Immersive", "Spectrum", "Lyrics", "Vinyl",
-            "Artwork Cinema", "Minimal", "Dynamic Glow", "Waveform"
+            "Neon Visualizer", "Ultra Glass", "Vinyl", "Moonlight", "Cyber Ultra", "Dark Minimal"
     };
 
     private ImageView npArt;
@@ -43,7 +45,7 @@ public class NowPlayingActivity extends Activity {
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
     private View modeButton;
     private VisualizerView visualizer;
-    private View artFrame, secondaryActions;
+    private View artFrame, secondaryActions, artOverlay, playerRoot;
     private volatile boolean seeking;
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -64,7 +66,9 @@ public class NowPlayingActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         setTheme(Prefs.styleRes(this));
         super.onCreate(b);
+        currentMode = Prefs.playerMode(this);
         setContentView(R.layout.activity_now_playing);
+        playerRoot = findViewById(android.R.id.content);
 
         npArt = findViewById(R.id.npArt);
         npTitle = findViewById(R.id.npTitle);
@@ -80,6 +84,7 @@ public class NowPlayingActivity extends Activity {
         modeButton = findViewById(R.id.btnMode);
         visualizer = findViewById(R.id.npVisualizer);
         artFrame = findViewById(R.id.artFrame);
+        artOverlay = findViewById(R.id.artOverlay);
         secondaryActions = findViewById(R.id.secondaryActions);
 
         modeButton.setOnClickListener(v -> {
@@ -91,7 +96,6 @@ public class NowPlayingActivity extends Activity {
                     currentMode = position;
                     Prefs.setPlayerMode(this, position);
                     applyMode(position);
-                    if (position == 3) startActivity(new Intent(this, LyricsActivity.class));
                 }
                 return true;
             });
@@ -206,33 +210,70 @@ public class NowPlayingActivity extends Activity {
     }
 
     private void applyMode(int mode) {
-        visualizer.setVisibility(mode == 2 || mode == 8 ? View.VISIBLE : View.GONE);
-        visualizer.setColor(color(R.attr.mzPrimary));
-        secondaryActions.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
-        npMode.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
+        currentMode = Math.max(0, Math.min(MODES.length - 1, mode));
+        ((TextView) modeButton).setText("STYLE · " + MODES[currentMode].toUpperCase(Locale.ROOT));
+        int height, bg, frame;
+        boolean showVisualizer = false, showTools = true, roundArtwork = false, showArtOverlay = true;
+        float titleSize = 24f;
+        switch (currentMode) {
+            case 0: height = 276; bg = Color.rgb(7,5,9); frame = R.drawable.bg_style_neon; showVisualizer = true; break;
+            case 1: height = 320; bg = Color.rgb(8,8,10); frame = R.drawable.bg_style_glass; break;
+            case 2: height = 300; bg = Color.rgb(5,5,7); frame = R.drawable.bg_style_vinyl; roundArtwork = true; showArtOverlay = false; break;
+            case 3: height = 334; bg = Color.rgb(7,9,17); frame = R.drawable.bg_style_moonlight; titleSize = 22f; break;
+            case 4: height = 286; bg = Color.rgb(8,4,12); frame = R.drawable.bg_style_cyber; showVisualizer = true; titleSize = 23f; break;
+            default: height = 238; bg = Color.rgb(5,5,6); frame = R.drawable.bg_style_minimal; showTools = false; showArtOverlay = false; titleSize = 21f; break;
+        }
+        playerRoot.setBackgroundColor(bg);
+        artFrame.setBackgroundResource(frame);
+        int pad = Util.dp(this, roundArtwork ? 8 : 2);
+        artFrame.setPadding(pad, pad, pad, pad);
+        android.view.ViewGroup.LayoutParams fp = artFrame.getLayoutParams();
+        fp.height = Util.dp(this, height);
+        artFrame.setLayoutParams(fp);
+        android.view.ViewGroup.LayoutParams ap = npArt.getLayoutParams();
+        ap.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        ap.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        npArt.setLayoutParams(ap);
         npArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        artFrame.setBackgroundResource(R.drawable.bg_card);
-        artFrame.setElevation(Util.dp(this, mode == 7 ? 12 : 4));
-        if (mode == 1 || mode == 5) artFrame.getLayoutParams().height = Util.dp(this, 320);
-        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 240);
-        else artFrame.getLayoutParams().height = Util.dp(this, 300);
-        artFrame.requestLayout();
-        npArt.setRotation(0f);
         npArt.setClipToOutline(true);
+        if (roundArtwork) {
+            npArt.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+        } else {
+            npArt.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    float radius = Util.dp(NowPlayingActivity.this, currentMode == 4 ? 8 : currentMode == 5 ? 14 : 24);
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                }
+            });
+        }
+        artOverlay.setVisibility(showArtOverlay ? View.VISIBLE : View.GONE);
+        visualizer.setVisibility(showVisualizer ? View.VISIBLE : View.GONE);
+        visualizer.setColor(color(R.attr.mzPrimary));
+        secondaryActions.setVisibility(showTools ? View.VISIBLE : View.GONE);
+        secondaryActions.setBackgroundResource(currentMode == 1 || currentMode == 0
+                ? R.drawable.bg_style_control_glass : R.drawable.bg_style_minimal);
+        npTitle.setTextSize(titleSize);
+        npArtist.setTextSize(currentMode == 5 ? 12f : 13f);
+        npMode.setVisibility(currentMode == 5 ? View.GONE : View.VISIBLE);
+        if (currentMode == 0 || currentMode == 4) startGlow(); else stopGlow();
+        if (showVisualizer) startVisualizer(); else stopVisualizer();
         updateVinyl(PlayerService.state().playing);
-        if (mode == 7) startGlow(); else stopGlow();
-        if (mode == 2 || mode == 8) startVisualizer(); else stopVisualizer();
+        bindAll();
     }
 
     private void updateVinyl(boolean playing) {
-        if (currentMode != 4) {
+        if (currentMode != 2) {
             if (vinylAnimator != null) vinylAnimator.cancel();
             npArt.setRotation(0f);
             return;
         }
         if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {
             vinylAnimator = ObjectAnimator.ofFloat(npArt, View.ROTATION, npArt.getRotation(), npArt.getRotation() + 360f);
-            vinylAnimator.setDuration(12000);
+            vinylAnimator.setDuration(18000);
             vinylAnimator.setInterpolator(new LinearInterpolator());
             vinylAnimator.setRepeatCount(ValueAnimator.INFINITE);
             vinylAnimator.start();
