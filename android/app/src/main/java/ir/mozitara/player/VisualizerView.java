@@ -42,19 +42,29 @@ public class VisualizerView extends View {
 
     /** Maps raw Visualizer FFT bytes onto {@code out.length} log-spaced 0..1 bands. */
     public static void fftToBands(byte[] fft, float[] out) {
+        if (fft == null || fft.length < 8 || out == null || out.length == 0) return;
         int n = out.length;
         int bins = fft.length / 2;
         for (int i = 0; i < n; i++) {
-            float lo = (float) Math.pow(i / (float) n, 2.0) * bins * 0.55f + 1f;
-            float hi = (float) Math.pow((i + 1) / (float) n, 2.0) * bins * 0.55f + 1f;
+            // Log-spaced buckets preserve bass detail while still tracking upper harmonics.
+            float lo = (float) Math.pow(i / (float) n, 2.0) * bins * 0.58f + 1f;
+            float hi = (float) Math.pow((i + 1) / (float) n, 2.0) * bins * 0.58f + 1f;
             int a = Math.min(bins - 1, (int) lo);
             int b = Math.min(bins - 1, Math.max(a + 1, (int) hi));
-            float mx = 0;
+            float peak = 0f, sum = 0f;
+            int count = 0;
             for (int k = a; k <= b; k++) {
                 float mag = (float) Math.hypot(fft[2 * k], fft[2 * k + 1]);
-                if (mag > mx) mx = mag;
+                peak = Math.max(peak, mag);
+                sum += mag;
+                count++;
             }
-            out[i] = Math.min(1f, (float) Math.pow(mx / 100f, 0.7));
+            float magnitude = peak * 0.78f + (count == 0 ? 0f : (sum / count) * 0.22f);
+            // Convert magnitude to a perceptual 0..1 response. The previous mx/100
+            // power curve compressed ordinary listening levels and made effects look flat.
+            float db = 20f * (float) Math.log10(magnitude + 1f);
+            float normalized = Math.max(0f, Math.min(1f, (db - 10f) / 31f));
+            out[i] = (float) Math.pow(normalized, 0.86f);
         }
     }
 
