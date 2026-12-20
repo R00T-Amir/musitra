@@ -523,7 +523,20 @@ public class PlayerService extends Service {
 
     private void resume() {
         requestFocus();
-        try { mp.start(); ST.playing = true; } catch (Exception ignored) {}
+        // The service may be recreated while the static queue state is still present.
+        // In that case there is no prepared MediaPlayer to resume; rebuild it from
+        // the current queue item instead of silently ignoring the play command.
+        if (mp == null) {
+            playCurrent();
+            return;
+        }
+        try {
+            if (!mp.isPlaying()) mp.start();
+            ST.playing = true;
+        } catch (Exception e) {
+            playCurrent();
+            return;
+        }
         pushState();
         pushPlaybackState();
         Widgets.updateAll(this);
@@ -544,9 +557,17 @@ public class PlayerService extends Service {
         startForeground(NOTIF_ID, notification());
     }
 
+    private void ensureOrder() {
+        if (order.size() != ST.ids.size() || order.isEmpty()) {
+            rebuildOrder();
+            if (ST.index < 0 || ST.index >= ST.ids.size()) ST.index = 0;
+        }
+    }
+
     private void next(boolean user) {
         if (ST.ids.isEmpty()) return;
         cancelCrossfade();
+        ensureOrder();
         int n = order.indexOf(ST.index);
         n = n < 0 || n + 1 >= order.size() ? 0 : n + 1;
         ST.index = order.get(n);
@@ -557,6 +578,7 @@ public class PlayerService extends Service {
         if (ST.ids.isEmpty()) return;
         cancelCrossfade();
         if (ST.position > 3000) { seek(0); return; }
+        ensureOrder();
         int n = order.indexOf(ST.index);
         n = n <= 0 ? order.size() - 1 : n - 1;
         ST.index = order.get(n);
