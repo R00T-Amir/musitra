@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, 'feat/musitra-ultra-refresh', 'feat/musitra-complete-player-refresh', 'feat/musitra-redesign-v2', 'feat/musitra-ultra-refresh-v3', 'feat/musitra-true-ultra-redesign', 'feat/musitra-1.8-ultra-redesign' ]
+    branches: [ main, 'feat/musitra-ultra-refresh', 'feat/musitra-complete-player-refresh', 'feat/musitra-redesign-v2', 'feat/musitra-ultra-refresh-v3', 'feat/musitra-true-ultra-redesign', 'feat/musitra-1.8-ultra-redesign', 'now-playing-redesign' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
@@ -56,8 +56,10 @@ jobs:
           fi
 
       - name: Collect APKs
+        id: ver
         run: |
           VERSION=$(grep -m1 'versionName' android/app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk      "dist/Musitra-v${VERSION}-debug.apk"
           cp android/app/build/outputs/apk/release/app-release.apk  "dist/Musitra-v${VERSION}.apk"
@@ -75,6 +77,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk
-          tag_name: v1.8.0
-          name: Musitra v1.8.0
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Musitra v${{ steps.ver.outputs.version }}
           generate_release_notes: true
