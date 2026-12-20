@@ -787,7 +787,7 @@ public class MainActivity extends Activity {
             if (v == null) v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_song, p, false);
             MusicLibrary.Song s = songs.get(i);
             ImageView art = v.findViewById(R.id.rowArt);
-            Bitmap bm = MusicLibrary.art(MainActivity.this, s.albumId, 96);
+            Bitmap bm = MusicLibrary.artForSong(MainActivity.this, s, 112);
             art.setImageBitmap(bm != null ? bm : roundedDefault());
             TextView t = v.findViewById(R.id.rowTitle);
             t.setText(numbered ? df.format(i + 1) + ".  " + s.title : s.title);
@@ -953,7 +953,7 @@ public class MainActivity extends Activity {
         miniPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
         miniProgress.setMax(Math.max(1, st.duration));
         miniProgress.setProgress(st.position);
-        Bitmap bm = s != null ? MusicLibrary.artForSong(this, s, 96) : null;
+        Bitmap bm = s != null ? MusicLibrary.artForSong(this, s, 112) : null;
         miniArt.setImageBitmap(bm != null ? bm : roundedDefault());
     }
 }
