@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
         miniPlay.setOnClickListener(v -> {
             PlayerService.State st = PlayerService.state();
-            if (st.hasQueue()) miniPlay.setImageResource(st.playing ? R.drawable.ic_play : R.drawable.ic_pause);
+            if (st.hasQueue()) miniPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
             svc(PlayerService.ACT_PLAY_PAUSE);
         });
         findViewById(R.id.miniNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));

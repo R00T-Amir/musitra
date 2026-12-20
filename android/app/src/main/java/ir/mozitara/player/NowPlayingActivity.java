@@ -67,18 +67,8 @@ public class NowPlayingActivity extends Activity {
         findViewById(R.id.btnEq).setOnClickListener(v -> startActivity(new Intent(this, EqualizerActivity.class)));
         findViewById(R.id.btnQueue).setOnClickListener(v -> startActivity(new Intent(this, QueueActivity.class)));
         findViewById(R.id.btnShare).setOnClickListener(v -> shareCurrent());
-        btnShuffle.setOnClickListener(v -> {
-            svc(PlayerService.ACT_SHUFFLE);
-            PlayerService.State st = PlayerService.state();
-            Toast.makeText(this, st.shuffle ? "Shuffle off" : "Shuffle on", Toast.LENGTH_SHORT).show();
-        });
-        btnRepeat.setOnClickListener(v -> {
-            svc(PlayerService.ACT_REPEAT);
-            PlayerService.State st = PlayerService.state();
-            int nr = (st.repeat + 1) % 3;
-            Toast.makeText(this, nr == 0 ? "Repeat off" : nr == 1 ? "Repeat all" : "Repeat one",
-                    Toast.LENGTH_SHORT).show();
-        });
+        btnShuffle.setOnClickListener(v -> svc(PlayerService.ACT_SHUFFLE));
+        btnRepeat.setOnClickListener(v -> svc(PlayerService.ACT_REPEAT));
         btnFav.setOnClickListener(v -> {
             PlayerService.State st = PlayerService.state();
             if (st.songId() > 0) Store.toggleFav(this, st.songId());
