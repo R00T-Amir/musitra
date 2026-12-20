@@ -658,7 +658,7 @@ public class PlayerService extends Service {
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(session.getSessionToken())
                         .setShowActionsInCompactView(0, 1, 2));
-        Bitmap art = s == null ? null : MusicLibrary.art(this, s.albumId, 512);
+        Bitmap art = s == null ? null : MusicLibrary.artForSong(this, s, 512);
         if (art != null) b.setLargeIcon(art);
         return b.build();
     }

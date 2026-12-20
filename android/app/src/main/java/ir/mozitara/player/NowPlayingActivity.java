@@ -20,7 +20,7 @@ import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.animation.ObjectAnimator;
@@ -41,7 +41,7 @@ public class NowPlayingActivity extends Activity {
     private TextView npTitle, npArtist, npElapsed, npTotal, npMode;
     private SeekBar npSeek;
     private ImageButton btnPlay, btnShuffle, btnRepeat, btnFav;
-    private Spinner modePicker;
+    private View modeButton;
     private VisualizerView visualizer;
     private View artFrame, secondaryActions;
     private volatile boolean seeking;
@@ -77,24 +77,25 @@ public class NowPlayingActivity extends Activity {
         btnShuffle = findViewById(R.id.btnShuffle);
         btnRepeat = findViewById(R.id.btnRepeat);
         btnFav = findViewById(R.id.btnFav);
-        modePicker = findViewById(R.id.modePicker);
+        modeButton = findViewById(R.id.btnMode);
         visualizer = findViewById(R.id.npVisualizer);
         artFrame = findViewById(R.id.artFrame);
         secondaryActions = findViewById(R.id.secondaryActions);
 
-        ArrayAdapter<String> modes = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_dropdown_item, MODES);
-        modePicker.setAdapter(modes);
-        modePicker.setSelection(Prefs.playerMode(this));
-        modePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (currentMode == position) return;
-                currentMode = position;
-                Prefs.setPlayerMode(NowPlayingActivity.this, position);
-                applyMode(position);
-                if (position == 3) startActivity(new Intent(NowPlayingActivity.this, LyricsActivity.class));
-            }
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        modeButton.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, modeButton);
+            for (int i = 0; i < MODES.length; i++) menu.getMenu().add(0, i, i, MODES[i]);
+            menu.setOnMenuItemClickListener(item -> {
+                int position = item.getItemId();
+                if (position != currentMode) {
+                    currentMode = position;
+                    Prefs.setPlayerMode(this, position);
+                    applyMode(position);
+                    if (position == 3) startActivity(new Intent(this, LyricsActivity.class));
+                }
+                return true;
+            });
+            menu.show();
         });
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
@@ -152,6 +153,7 @@ public class NowPlayingActivity extends Activity {
         npTitle.setText(song == null ? "Loading track…" : song.title);
         npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
         npMode.setText(modeText(st));
+        ((TextView) modeButton).setText("STYLE · " + MODES[Math.max(0, Math.min(MODES.length - 1, currentMode))]);
         npSeek.setMax(Math.max(1, st.duration));
         bindTime();
         npTotal.setText(Util.fmtTime(st.duration));
@@ -345,7 +347,8 @@ public class NowPlayingActivity extends Activity {
         bindAll();
         ui.removeCallbacks(uiTick);
         ui.postDelayed(uiTick, 400);
-        applyMode(Prefs.playerMode(this));
+        currentMode = Prefs.playerMode(this);
+        applyMode(currentMode);
     }
 
     @Override protected void onPause() {

@@ -145,32 +145,29 @@ public final class MusicLibrary {
         }
     }
 
-    /** Prefer the selected file's embedded cover, then fall back to the MediaStore album art. */
+    /** Resolve the artwork belonging to this exact audio file first. Album art is only a fallback. */
     public static Bitmap artForSong(Context c, Song song, int size) {
-        if (song == null) return null;
-        String key = "song:" + song.id + "@" + size;
+        if (song == null || song.id <= 0) return null;
+        int target = Math.max(48, size);
+        String key = "song:" + song.id + "@" + target;
         Bitmap hit = ART.get(key);
-        if (hit != null) return hit;
-        Bitmap albumCover = art(c, song.albumId, size);
-        if (albumCover != null) {
-            ART.put(key, albumCover);
-            return albumCover;
-        }
+        if (hit != null && !hit.isRecycled()) return hit;
+
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {
             Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id);
             mmr.setDataSource(c, uri);
             byte[] data = mmr.getEmbeddedPicture();
             if (data != null && data.length > 0) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
                 BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inJustDecodeBounds = true;
-                BitmapFactory.decodeByteArray(data, 0, data.length, opts);
-                opts.inJustDecodeBounds = false;
-                int largest = Math.max(opts.outWidth, opts.outHeight);
-                opts.inSampleSize = Math.max(1, largest / Math.max(1, size));
+                int largest = Math.max(bounds.outWidth, bounds.outHeight);
+                opts.inSampleSize = Math.max(1, largest / target);
                 Bitmap raw = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
                 if (raw != null) {
-                    Bitmap rounded = Util.rounded(raw, Math.max(8f, size / 12f));
+                    Bitmap rounded = Util.rounded(raw, Math.max(6f, target / 14f));
                     if (rounded != raw) raw.recycle();
                     ART.put(key, rounded);
                     return rounded;
@@ -180,7 +177,10 @@ public final class MusicLibrary {
         } finally {
             try { mmr.release(); } catch (Exception ignored) {}
         }
-        return art(c, song.albumId, size);
+
+        Bitmap fallback = art(c, song.albumId, target);
+        if (fallback != null) ART.put(key, fallback);
+        return fallback;
     }
 
     /** Genres require a resolver; called lazily from activities. */
