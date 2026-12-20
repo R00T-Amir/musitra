@@ -207,14 +207,15 @@ public class MainActivity extends Activity {
         playlistCards.removeAllViews();
         List<MusicLibrary.Song> recent = MusicLibrary.byIds(Store.recentIds(this, 8));
         if (recent.isEmpty()) recent = MusicLibrary.songs().subList(0, Math.min(8, MusicLibrary.songs().size()));
-        for (int i = 0; i < recent.size(); i++) {
+        final List<MusicLibrary.Song> recentTracks = recent;
+        for (int i = 0; i < recentTracks.size(); i++) {
             final int at = i;
-            MusicLibrary.Song song = recent.get(i);
+            MusicLibrary.Song song = recentTracks.get(i);
             LinearLayout card = feedCard(song.title, song.artist);
             ImageView art = feedArt(song);
             card.addView(art, new LinearLayout.LayoutParams(Util.dp(this, 88), Util.dp(this, 88)));
             card.addView(feedLabel(song.title));
-            card.setOnClickListener(v -> playFrom(recent, at));
+            card.setOnClickListener(v -> playFrom(recentTracks, at));
             recentCards.addView(card);
         }
         if (recent.isEmpty()) recentCards.addView(feedEmpty("No tracks yet"));
