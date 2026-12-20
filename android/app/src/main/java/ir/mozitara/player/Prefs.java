@@ -50,6 +50,14 @@ public final class Prefs {
     public static boolean shuffle(Context c) { return p(c).getBoolean("shuffle", false); }
     public static void setShuffle(Context c, boolean b) { p(c).edit().putBoolean("shuffle", b).apply(); }
 
+    /** Whether the home hero banner has been dismissed by the user. */
+    public static boolean homeHeroDismissed(Context c) {
+        return p(c).getBoolean("home_hero_dismissed", false);
+    }
+    public static void setHomeHeroDismissed(Context c, boolean dismissed) {
+        p(c).edit().putBoolean("home_hero_dismissed", dismissed).apply();
+    }
+
     /** Six independent Now Playing presentations. Pulse is the first-run default. */
     public static int playerMode(Context c) {
         return Math.max(0, Math.min(5, p(c).getInt("player_mode_v3", 0)));

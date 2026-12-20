@@ -15,6 +15,8 @@ public class VisualizerView extends View {
 
     private final float[] bands = new float[NowPlayingStageView.BANDS];
     private final float[] target = new float[NowPlayingStageView.BANDS];
+    private final AdaptiveMusicEngine adaptive = new AdaptiveMusicEngine();
+    private AdaptiveMusicEngine.State adaptiveState = new AdaptiveMusicEngine.State();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private int accent = 0xFFF3123F;
@@ -36,6 +38,7 @@ public class VisualizerView extends View {
     public void setSpectrum(byte[] fft) {
         if (fft == null || fft.length < 8) return;
         fftToBands(fft, target);
+        adaptive.onFft(fft);
         lastFftMs = System.currentTimeMillis();
         postInvalidateOnAnimation();
     }
@@ -72,11 +75,15 @@ public class VisualizerView extends View {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         time += dt;
-        energy += ((playing ? 1f : 0.12f) - energy) * Math.min(1f, dt * 4f);
+        adaptiveState = adaptive.update(dt, playing);
+        float energyTarget = adaptiveState.hasSignal
+                ? 0.16f + adaptiveState.energy * 0.84f : (playing ? 1f : 0.12f);
+        energy += (energyTarget - energy) * Math.min(1f, dt * 4f);
         boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
         float rise = 1f - (float) Math.exp(-dt * 20f), fall = 1f - (float) Math.exp(-dt * 7f);
         for (int i = 0; i < bands.length; i++) {
             float t = real ? target[i] : synthetic(i) * energy;
+            if (real) t = Math.min(1f, t * adaptiveState.visualizerGain);
             bands[i] += (t - bands[i]) * (t > bands[i] ? rise : fall);
         }
 
@@ -95,6 +102,7 @@ public class VisualizerView extends View {
             float pos = Math.abs((i - (BARS - 1) / 2f) / ((BARS - 1) / 2f));
             int band = Math.min(bands.length - 1, (int) (pos * (bands.length - 1)));
             float v = bands[band] * (0.55f + 0.45f * (1f - pos * 0.6f));
+            v *= 1f + adaptiveState.beatPulse * 0.045f;
             float bh = Math.max(slot * 0.5f, v * (base - 2f));
             float x = i * slot + (slot - bw) / 2f;
             r.set(x, base - bh, x + bw, base);

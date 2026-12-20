@@ -20,6 +20,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.SeekBar;
@@ -38,11 +39,11 @@ public class NowPlayingActivity extends Activity {
             "Pulse", "Hi-Res Card", "Vinyl", "Moonlight", "Neon Triangle", "Ultra"
     };
 
-    private static final int A_FAV = 1, A_QUEUE = 2, A_LYRICS = 3, A_MORE = 4, A_EQ = 5, A_STAR = 6, A_TIMER = 7;
+    private static final int A_FAV = 1, A_QUEUE = 2, A_LYRICS = 3, A_MORE = 4, A_EQ = 5, A_STAR = 6, A_TIMER = 7, A_PLAYLIST = 8;
     /** Which four buttons the bottom bar shows per style (empty = style uses the Next Song card). */
     private static final int[][] ACTIONS = {
-            {A_FAV, A_QUEUE, A_LYRICS, A_MORE},
-            {A_FAV, A_QUEUE, A_EQ, A_MORE},
+            {A_FAV, A_QUEUE, A_LYRICS, A_PLAYLIST},
+            {A_FAV, A_QUEUE, A_EQ, A_PLAYLIST},
             {A_EQ, A_STAR, A_TIMER, A_QUEUE},
             {},
             {A_FAV, A_QUEUE, A_EQ, A_MORE},
@@ -226,6 +227,7 @@ public class NowPlayingActivity extends Activity {
                 case A_FAV: icon = fav ? R.drawable.ic_heart : R.drawable.ic_heart_o; if (fav) tint = primary; break;
                 case A_STAR: icon = fav ? R.drawable.ic_star : R.drawable.ic_star_o; if (fav) tint = primary; break;
                 case A_QUEUE: icon = R.drawable.ic_queue; break;
+                case A_PLAYLIST: icon = R.drawable.ic_playlist_add; break;
                 case A_LYRICS: icon = R.drawable.ic_lyrics; break;
                 case A_EQ:
                     icon = R.drawable.ic_eq;
@@ -249,12 +251,44 @@ public class NowPlayingActivity extends Activity {
             case A_FAV:
             case A_STAR: toggleFav(); break;
             case A_QUEUE: startActivity(new Intent(this, QueueActivity.class)); break;
+            case A_PLAYLIST: pickCurrentPlaylist(); break;
             case A_LYRICS: startActivity(new Intent(this, LyricsActivity.class)); break;
             case A_EQ: startActivity(new Intent(this, EqualizerActivity.class)); break;
             case A_TIMER: timerDialog(); break;
             case A_MORE: showMenu(anchor); break;
             default: break;
         }
+    }
+
+    private void pickCurrentPlaylist() {
+        PlayerService.State st = PlayerService.state();
+        final long songId = st.songId();
+        if (songId <= 0) {
+            Toast.makeText(this, "No track is playing", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final java.util.List<Store.PList> pls = Store.playlists(this);
+        String[] names = new String[pls.size() + 1];
+        for (int i = 0; i < pls.size(); i++) names[i] = pls.get(i).name;
+        names[pls.size()] = "+ New playlist";
+        new AlertDialog.Builder(this).setTitle("Add to playlist")
+                .setItems(names, (d, w) -> {
+                    if (w == pls.size()) {
+                        View v = android.view.LayoutInflater.from(this).inflate(R.layout.dialog_input, null);
+                        ((TextView) v.findViewById(R.id.dlgTitle)).setText(R.string.new_playlist);
+                        EditText input = v.findViewById(R.id.dlgInput);
+                        new AlertDialog.Builder(this).setView(v)
+                                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                                    Store.PList created = Store.createPlaylist(this, input.getText().toString());
+                                    boolean added = Store.addToPlaylist(this, created.id, songId);
+                                    Toast.makeText(this, added ? "Added to " + created.name : "Playlist created", Toast.LENGTH_SHORT).show();
+                                })
+                                .setNegativeButton(android.R.string.cancel, null).show();
+                    } else {
+                        boolean added = Store.addToPlaylist(this, pls.get(w).id, songId);
+                        Toast.makeText(this, added ? "Added" : "Already in this playlist", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
 
     private void toggleFav() {

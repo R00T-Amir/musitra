@@ -114,6 +114,11 @@ public class MainActivity extends Activity {
         playlistCards = header.findViewById(R.id.playlistCards);
         heroScan = header.findViewById(R.id.heroScan);
         heroScan.setOnClickListener(v -> refresh());
+        ImageButton heroDismiss = header.findViewById(R.id.heroDismiss);
+        heroDismiss.setOnClickListener(v -> {
+            Prefs.setHomeHeroDismissed(this, true);
+            homeHero.setVisibility(View.GONE);
+        });
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
@@ -122,7 +127,10 @@ public class MainActivity extends Activity {
         navLibrary.setOnClickListener(v -> switchTab(0));
         navSearch.setOnClickListener(v -> switchTab(1));
         navSettings.setOnClickListener(v -> switchTab(2));
-        btnTopAction.setOnClickListener(v -> switchTab(1));
+        btnTopAction.setOnClickListener(v -> {
+            if (tab == 0 && "Playlists".equals(category)) newPlaylistDialog(0);
+            else switchTab(1);
+        });
 
         txtSearch.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
@@ -155,7 +163,7 @@ public class MainActivity extends Activity {
         navSettings.setTextColor(t == 2 ? color(R.attr.mzChipOn) : color(R.attr.mzChipOff));
         txtSearch.setVisibility(t == 1 ? View.VISIBLE : View.GONE);
         boolean showHomeHero = t == 0 && stack.isEmpty() && "Songs".equals(category);
-        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeHero.setVisibility(showHomeHero && !Prefs.homeHeroDismissed(this) ? View.VISIBLE : View.GONE);
         homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         chips.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
@@ -289,8 +297,11 @@ public class MainActivity extends Activity {
     }
 
     private void renderLibrary() {
+        boolean playlistCategory = stack.isEmpty() && "Playlists".equals(category);
+        btnTopAction.setImageResource(playlistCategory ? R.drawable.ic_add : R.drawable.ic_search);
+        btnTopAction.setContentDescription(playlistCategory ? getString(R.string.new_playlist) : getString(R.string.search));
         boolean showHomeHero = stack.isEmpty() && "Songs".equals(category);
-        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeHero.setVisibility(showHomeHero && !Prefs.homeHeroDismissed(this) ? View.VISIBLE : View.GONE);
         homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(View.VISIBLE);
         if (showHomeHero) populateHomeFeed();
@@ -344,6 +355,8 @@ public class MainActivity extends Activity {
                 case "Playlists":
                     curLists = Store.playlists(this);
                     list.setAdapter(new PListAdapter(curLists));
+                    empty(curLists.isEmpty());
+                    if (curLists.isEmpty()) txtEmpty.setText("No playlists yet. Tap + to create one.");
                     break;
             }
         } else if ("album".equals(type)) {
@@ -616,7 +629,12 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.add_to_playlist)
                 .setItems(names, (d, w) -> {
                     if (w == pls.size()) newPlaylistDialog(songId);
-                    else { Store.addToPlaylist(this, pls.get(w).id, songId); Toast.makeText(this, "Added", Toast.LENGTH_SHORT).show(); }
+                    else {
+                        boolean added = Store.addToPlaylist(this, pls.get(w).id, songId);
+                        Toast.makeText(this, added ? "Added" : "Already in this playlist",
+                                Toast.LENGTH_SHORT).show();
+                        if (added) render();
+                    }
                 }).show();
     }
 

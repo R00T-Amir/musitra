@@ -17,6 +17,7 @@
     <Button android:id="@+id/heroScan" android:layout_width="wrap_content" android:layout_height="38dp" android:text="SCAN LIBRARY  →" android:textAllCaps="false" android:textSize="10sp" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/bg_round_play" android:paddingLeft="13dp" android:paddingRight="13dp"/>
    </LinearLayout>
   </LinearLayout>
+  <ImageButton android:id="@+id/heroDismiss" android:layout_width="34dp" android:layout_height="34dp" android:layout_gravity="top|end" android:layout_margin="7dp" android:src="@drawable/ic_close" android:tint="?attr/mzTextSub" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Dismiss banner"/>
  </FrameLayout>
  <TextView android:id="@+id/homeSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="18dp" android:layout_marginRight="18dp" android:layout_marginTop="16dp" android:text="YOUR LIBRARY" android:textColor="?attr/mzTextSub" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.16"/>
  <HorizontalScrollView android:id="@+id/chipsScroll" android:layout_width="match_parent" android:layout_height="48dp" android:scrollbars="none" android:paddingLeft="14dp" android:paddingRight="14dp">
