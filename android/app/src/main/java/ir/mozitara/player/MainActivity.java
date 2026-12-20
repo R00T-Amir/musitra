@@ -114,6 +114,11 @@ public class MainActivity extends Activity {
         playlistCards = header.findViewById(R.id.playlistCards);
         heroScan = header.findViewById(R.id.heroScan);
         heroScan.setOnClickListener(v -> refresh());
+        ImageButton heroDismiss = header.findViewById(R.id.heroDismiss);
+        heroDismiss.setOnClickListener(v -> {
+            Prefs.setHomeHeroDismissed(this, true);
+            homeHero.setVisibility(View.GONE);
+        });
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
@@ -158,7 +163,7 @@ public class MainActivity extends Activity {
         navSettings.setTextColor(t == 2 ? color(R.attr.mzChipOn) : color(R.attr.mzChipOff));
         txtSearch.setVisibility(t == 1 ? View.VISIBLE : View.GONE);
         boolean showHomeHero = t == 0 && stack.isEmpty() && "Songs".equals(category);
-        homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
+        homeHero.setVisibility(showHomeHero && !Prefs.homeHeroDismissed(this) ? View.VISIBLE : View.GONE);
         homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeSection.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
         chips.setVisibility(t == 0 ? View.VISIBLE : View.GONE);
