@@ -1,4 +1,5 @@
 name: Build Android APK
+# Temporary CI coverage for the isolated Musitra 2.0.0 development branch.
 
 on:
   push:
