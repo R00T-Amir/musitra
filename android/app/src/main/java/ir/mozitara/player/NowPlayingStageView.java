@@ -106,6 +106,15 @@ public final class NowPlayingStageView extends View {
         postInvalidateOnAnimation();
     }
 
+    /** Updates visuals from PCM analysis of the current music file, without microphone capture. */
+    public void setBands(float[] values) {
+        if (values == null || values.length < BANDS) return;
+        System.arraycopy(values, 0, target, 0, BANDS);
+        adaptive.onBands(values);
+        lastFftMs = System.currentTimeMillis();
+        postInvalidateOnAnimation();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private RectF rc(float l, float t, float r, float b) { rect.set(l, t, r, b); return rect; }
@@ -168,13 +177,13 @@ public final class NowPlayingStageView extends View {
         time += dt;
         adaptiveState = adaptive.update(dt, playing);
         float energyTarget = adaptiveState.hasSignal
-                ? 0.16f + adaptiveState.energy * 0.84f : (playing ? 1f : 0.12f);
+                ? 0.16f + adaptiveState.energy * 0.84f : 0.12f;
         energy += (energyTarget - energy) * Math.min(1f, dt * 4f);
         boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
         float rise = 1f - (float) Math.exp(-dt * 25f), fall = 1f - (float) Math.exp(-dt * 6.2f);
         float sum = 0;
         for (int i = 0; i < BANDS; i++) {
-            float t = real ? target[i] : synthetic(i) * energy;
+            float t = real ? target[i] : 0.035f;
             if (real) {
                 float bandGain = i < 5 ? 1.08f + adaptiveState.bass * 0.18f
                         : (i >= 18 ? 1.06f + adaptiveState.treble * 0.16f : 1.04f + adaptiveState.mids * 0.08f);
@@ -184,11 +193,6 @@ public final class NowPlayingStageView extends View {
             if (i < 4) sum += bands[i];
         }
         bass = adaptiveState.hasSignal ? adaptiveState.bass : Math.min(1f, sum / 4f);
-        if (playing) {
-            float tempoMotion = adaptiveState.bpmConfidence > 0.25f
-                    ? (adaptiveState.bpm - 120f) * 0.10f : 0f;
-            angle = (angle + dt * (90f + tempoMotion)) % 360f;
-        }
         armT += ((playing ? 1f : 0f) - armT) * Math.min(1f, dt * 3.2f);
     }
 
@@ -390,13 +394,10 @@ public final class NowPlayingStageView extends View {
         path.close();
         c.drawPath(path, p);
 
-        // rotating label with the artwork
+        // The album artwork stays still; only the surrounding light reacts to the track.
         float lr = r * 0.36f;
-        c.save();
-        c.rotate(angle, cx, cy);
         useArt(rc(cx - lr, cy - lr, cx + lr, cy + lr));
         c.drawCircle(cx, cy, lr, artPaint);
-        c.restore();
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(dp(2f));
         p.setColor(0xFF050506);
@@ -441,14 +442,10 @@ public final class NowPlayingStageView extends View {
     // --- 3: full-bleed art with a slow push-in, moody scrims
     private void drawMoon(Canvas c, int w, int h) {
         rect.set(0, 0, w, h);
-        float s = 1f + (0.025f + 0.018f * adaptiveState.motionIntensity) * energy
-                * (0.5f + 0.5f * (float) Math.sin(time * 0.35f + adaptiveState.beatPulse));
-        c.save();
-        c.scale(s, s, w / 2f, h * 0.35f);
+        // Keep the cover completely static; adaptive motion is reserved for the light layers.
         useArt(rect);
         p.setShader(null);
         c.drawRect(rect, artPaint);
-        c.restore();
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x33000000);
         c.drawRect(rect, p);
