@@ -102,11 +102,7 @@ public class MainActivity extends Activity {
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
         mini.setOnClickListener(v -> startActivity(new Intent(this, NowPlayingActivity.class)));
-        miniPlay.setOnClickListener(v -> {
-            PlayerService.State st = PlayerService.state();
-            if (st.hasQueue()) miniPlay.setImageResource(st.playing ? R.drawable.ic_pause : R.drawable.ic_play);
-            svc(PlayerService.ACT_PLAY_PAUSE);
-        });
+        miniPlay.setOnClickListener(v -> svc(PlayerService.ACT_PLAY_PAUSE));
         findViewById(R.id.miniNext).setOnClickListener(v -> svc(PlayerService.ACT_NEXT));
         navLibrary.setOnClickListener(v -> switchTab(0));
         navSearch.setOnClickListener(v -> switchTab(1));
