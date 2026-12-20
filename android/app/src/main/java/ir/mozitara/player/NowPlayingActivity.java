@@ -63,7 +63,6 @@ public class NowPlayingActivity extends Activity {
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastSongId = -1, lastNextId = -2;
-    private boolean lastArtResolved;
     private int currentMode = 0;
     private boolean visualizerRunning;
     private int bgColor, primary, rippleRes;
@@ -163,14 +162,8 @@ public class NowPlayingActivity extends Activity {
     // ------------------------------------------------------------------ service helpers
 
     private void svc(String action) {
-        Intent command = new Intent(this, PlayerService.class).setAction(action);
-        // Use the foreground-service entry point for active playback commands on Android 8+.
-        // PlayerService promotes itself immediately when a queue is active.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && PlayerService.state().hasQueue()) {
-            startForegroundService(command);
-        } else {
-            startService(command);
-        }
+        // Match the established command path used by MainActivity and the playlist controls.
+        startService(new Intent(this, PlayerService.class).setAction(action));
     }
 
     private void svcSeek(int position) {
@@ -317,25 +310,8 @@ public class NowPlayingActivity extends Activity {
         long songId = st.songId();
         MusicLibrary.Song song = st.song();
         if (song == null) song = MusicLibrary.byId(songId);
-
-        // A queue/state update can arrive before the library has finished resolving its
-        // Song object. Keep the artwork pending and retry once the matching song is ready.
-        if (songId != lastSongId) {
-            lastSongId = songId;
-            lastArtResolved = false;
-        }
-        if (!lastArtResolved && song != null) {
-            MusicLibrary.refreshTags(this, song);
-            Bitmap bm = MusicLibrary.artForSong(this, song, 900);
-            if (bm == null && song.albumId > 0) bm = MusicLibrary.art(this, song.albumId, 900);
-            stage.setArt(bm != null ? bm
-                    : BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art));
-            lastArtResolved = true;
-            bindActions();
-        }
-
-        // Bind text after refreshing embedded tags so title/artist/album stay in sync
-        // with the exact track whose artwork is shown.
+        // MediaStore tags can be stale; refresh the selected file before binding its labels.
+        if (song != null) MusicLibrary.refreshTags(this, song);
         npTitle.setText(song == null ? "Loading track…" : song.title);
         npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
         npSeek.setMax(Math.max(1, st.duration));
@@ -348,6 +324,17 @@ public class NowPlayingActivity extends Activity {
         btnRepeat.setImageTintList(ColorStateList.valueOf(st.repeat == 0 ? Color.WHITE : primary));
         btnRepeat.setAlpha(st.repeat == 0 ? 0.85f : 1f);
         btnShuffle.setAlpha(st.shuffle ? 1f : 0.85f);
+
+        if (songId != lastSongId) {
+            lastSongId = songId;
+            Bitmap bm = song != null ? MusicLibrary.artForSong(this, song, 900)
+                    : (st.albumId() > 0 ? MusicLibrary.art(this, st.albumId(), 900) : null);
+            if (bm == null && song != null && song.albumId > 0) {
+                bm = MusicLibrary.art(this, song.albumId, 900);
+            }
+            stage.setArt(bm != null ? bm : BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art));
+            bindActions();
+        }
         bindNext(st);
         stage.setPlaying(st.playing);
         strip.setPlaying(st.playing);
