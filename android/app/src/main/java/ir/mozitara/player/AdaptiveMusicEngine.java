@@ -43,7 +43,7 @@ final class AdaptiveMusicEngine {
     private float estimatedBpm = 120f;
     private float bpmConfidence;
 
-    void onFft(byte[] fft) {
+    synchronized void onFft(byte[] fft) {
         if (fft == null || fft.length < 8) return;
         VisualizerView.fftToBands(fft, bands);
 
@@ -74,7 +74,7 @@ final class AdaptiveMusicEngine {
         hasPrevious = true;
     }
 
-    State update(float dt, boolean playing) {
+    synchronized State update(float dt, boolean playing) {
         dt = Math.max(0.001f, Math.min(0.05f, dt));
         long now = android.os.SystemClock.elapsedRealtime();
         state.hasSignal = playing && lastFrameMs > 0L && now - lastFrameMs < 650L;
@@ -98,8 +98,8 @@ final class AdaptiveMusicEngine {
                 + state.energy * 0.24f + state.beatPulse * 0.20f);
         state.particleIntensity = clamp(0.10f + state.treble * 0.42f
                 + state.energy * 0.34f + state.beatPulse * 0.14f);
-        state.motionIntensity = clamp(0.16f + state.energy * 0.48f
-                + state.beatPulse * 0.28f + (state.bpmConfidence * 0.08f));
+        state.motionIntensity = clamp(0.14f + state.energy * 0.42f + state.mids * 0.06f
+                + state.beatPulse * 0.30f + (state.bpmConfidence * 0.08f));
         state.visualizerGain = 0.92f + state.bass * 0.12f
                 + state.treble * 0.08f + state.beatPulse * 0.08f;
         return state;
