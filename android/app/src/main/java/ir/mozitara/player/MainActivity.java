@@ -624,7 +624,12 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(R.string.add_to_playlist)
                 .setItems(names, (d, w) -> {
                     if (w == pls.size()) newPlaylistDialog(songId);
-                    else { Store.addToPlaylist(this, pls.get(w).id, songId); Toast.makeText(this, "Added", Toast.LENGTH_SHORT).show(); }
+                    else {
+                        boolean added = Store.addToPlaylist(this, pls.get(w).id, songId);
+                        Toast.makeText(this, added ? "Added" : "Already in this playlist",
+                                Toast.LENGTH_SHORT).show();
+                        if (added) render();
+                    }
                 }).show();
     }
 
