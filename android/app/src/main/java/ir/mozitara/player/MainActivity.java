@@ -122,7 +122,10 @@ public class MainActivity extends Activity {
         navLibrary.setOnClickListener(v -> switchTab(0));
         navSearch.setOnClickListener(v -> switchTab(1));
         navSettings.setOnClickListener(v -> switchTab(2));
-        btnTopAction.setOnClickListener(v -> switchTab(1));
+        btnTopAction.setOnClickListener(v -> {
+            if (tab == 0 && "Playlists".equals(category)) newPlaylistDialog(0);
+            else switchTab(1);
+        });
 
         txtSearch.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
@@ -289,6 +292,9 @@ public class MainActivity extends Activity {
     }
 
     private void renderLibrary() {
+        boolean playlistCategory = stack.isEmpty() && "Playlists".equals(category);
+        btnTopAction.setImageResource(playlistCategory ? R.drawable.ic_add : R.drawable.ic_search);
+        btnTopAction.setContentDescription(playlistCategory ? getString(R.string.new_playlist) : getString(R.string.search));
         boolean showHomeHero = stack.isEmpty() && "Songs".equals(category);
         homeHero.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
         homeFeed.setVisibility(showHomeHero ? View.VISIBLE : View.GONE);
@@ -344,6 +350,8 @@ public class MainActivity extends Activity {
                 case "Playlists":
                     curLists = Store.playlists(this);
                     list.setAdapter(new PListAdapter(curLists));
+                    empty(curLists.isEmpty());
+                    if (curLists.isEmpty()) txtEmpty.setText("No playlists yet. Tap + to create one.");
                     break;
             }
         } else if ("album".equals(type)) {
