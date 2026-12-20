@@ -45,15 +45,22 @@ final class AdaptiveMusicEngine {
 
     synchronized void onFft(byte[] fft) {
         if (fft == null || fft.length < 8) return;
-        VisualizerView.fftToBands(fft, bands);
+        float[] parsed = new float[BANDS];
+        VisualizerView.fftToBands(fft, parsed);
+        onBands(parsed);
+    }
 
-        float bass = average(bands, 0, 5);
-        float mids = average(bands, 5, 18);
-        float treble = average(bands, 18, BANDS);
+    /** Accepts frequency-band energy decoded directly from the playing audio file. */
+    synchronized void onBands(float[] values) {
+        if (values == null || values.length < BANDS) return;
+        float bass = average(values, 0, 5);
+        float mids = average(values, 5, 18);
+        float treble = average(values, 18, BANDS);
         float square = 0f;
         float flux = 0f;
         for (int i = 0; i < BANDS; i++) {
-            float value = bands[i];
+            float value = clamp(values[i]);
+            bands[i] = value;
             square += value * value;
             if (hasPrevious && value > previous[i]) flux += value - previous[i];
             previous[i] = value;
