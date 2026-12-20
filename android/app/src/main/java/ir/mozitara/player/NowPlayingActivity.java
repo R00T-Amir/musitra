@@ -162,6 +162,7 @@ public class NowPlayingActivity extends Activity {
     // ------------------------------------------------------------------ service helpers
 
     private void svc(String action) {
+        // Match the established command path used by MainActivity and the playlist controls.
         startService(new Intent(this, PlayerService.class).setAction(action));
     }
 
@@ -306,8 +307,11 @@ public class NowPlayingActivity extends Activity {
             return;
         }
         btnPlay.setEnabled(true);
+        long songId = st.songId();
         MusicLibrary.Song song = st.song();
-        if (song == null) song = MusicLibrary.byId(st.songId());
+        if (song == null) song = MusicLibrary.byId(songId);
+        // MediaStore tags can be stale; refresh the selected file before binding its labels.
+        if (song != null) MusicLibrary.refreshTags(this, song);
         npTitle.setText(song == null ? "Loading track…" : song.title);
         npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
         npSeek.setMax(Math.max(1, st.duration));
@@ -321,11 +325,13 @@ public class NowPlayingActivity extends Activity {
         btnRepeat.setAlpha(st.repeat == 0 ? 0.85f : 1f);
         btnShuffle.setAlpha(st.shuffle ? 1f : 0.85f);
 
-        if (st.songId() != lastSongId) {
-            lastSongId = st.songId();
-            MusicLibrary.Song current = st.song();
-            Bitmap bm = current != null ? MusicLibrary.artForSong(this, current, 900)
+        if (songId != lastSongId) {
+            lastSongId = songId;
+            Bitmap bm = song != null ? MusicLibrary.artForSong(this, song, 900)
                     : (st.albumId() > 0 ? MusicLibrary.art(this, st.albumId(), 900) : null);
+            if (bm == null && song != null && song.albumId > 0) {
+                bm = MusicLibrary.art(this, song.albumId, 900);
+            }
             stage.setArt(bm != null ? bm : BitmapFactory.decodeResource(getResources(), R.drawable.mz_default_art));
             bindActions();
         }
