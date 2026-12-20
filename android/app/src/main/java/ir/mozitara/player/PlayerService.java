@@ -142,6 +142,10 @@ public class PlayerService extends Service {
         }
         Util.registerLocal(this, noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         session = new MediaSession(this, "Musitra");
+        session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        session.setSessionActivity(PendingIntent.getActivity(this, 4,
+                new Intent(this, NowPlayingActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { playPause(); }
             @Override public void onPause() { playPause(); }
@@ -645,6 +649,9 @@ public class PlayerService extends Service {
                 .setContentText(s == null ? "" : s.artist)
                 .setOngoing(ST.playing)
                 .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFFF3123F)
                 .setContentIntent(PendingIntent.getActivity(this, 3,
                         new Intent(this, NowPlayingActivity.class),
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
@@ -670,8 +677,15 @@ public class PlayerService extends Service {
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, s.artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, s.album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, ST.duration);
-            Bitmap art = MusicLibrary.art(this, s.albumId, 512);
-            if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            Bitmap art = MusicLibrary.artForSong(this, s, 768);
+            if (art != null) {
+                mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+                  .putBitmap(MediaMetadata.METADATA_KEY_ART, art)
+                  .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
+            }
+            mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, s.title)
+              .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, s.artist)
+              .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, s.album);
             session.setMetadata(mb.build());
         } catch (Exception ignored) {}
     }
