@@ -5,7 +5,7 @@ import android.content.Context;
 /** Tiny preferences helper (theme selection etc.). */
 public final class Prefs {
 
-    public static final String[] THEMES = {"Ultras", "Amber", "Amoled", "Light"};
+    public static final String[] THEMES = {"Ultras", "Amber"};
     public static final int[] MINUTES = {0, 15, 30, 45, 60};
 
     private Prefs() {}
@@ -14,9 +14,9 @@ public final class Prefs {
         return c.getSharedPreferences("mz_prefs", Context.MODE_PRIVATE);
     }
 
-    public static int theme(Context c) { return p(c).getInt("theme", 0); }
+    public static int theme(Context c) { return Math.max(0, Math.min(THEMES.length - 1, p(c).getInt("theme", 0))); }
 
-    public static void setTheme(Context c, int idx) { p(c).edit().putInt("theme", idx & 3).apply(); }
+    public static void setTheme(Context c, int idx) { p(c).edit().putInt("theme", Math.max(0, Math.min(THEMES.length - 1, idx))).apply(); }
 
     public static int styleRes(Context c) {
         String name = "Theme.Mozitara." + THEMES[theme(c)];
