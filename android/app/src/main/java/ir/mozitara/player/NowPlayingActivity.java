@@ -90,6 +90,7 @@ public class NowPlayingActivity extends Activity {
                 currentMode = position;
                 Prefs.setPlayerMode(NowPlayingActivity.this, position);
                 applyMode(position);
+                if (position == 3) startActivity(new Intent(NowPlayingActivity.this, LyricsActivity.class));
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
@@ -200,7 +201,6 @@ public class NowPlayingActivity extends Activity {
         else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 168);
         else artFrame.getLayoutParams().height = Util.dp(this, mode == 5 ? 280 : 236);
         artFrame.requestLayout();
-        if (mode == 3) startActivity(new Intent(this, LyricsActivity.class));
         if (mode == 4) {
             npArt.setClipToOutline(true);
             npArt.setBackgroundResource(R.drawable.bg_round_play);
