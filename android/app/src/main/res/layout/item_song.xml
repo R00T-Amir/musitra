@@ -5,15 +5,15 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:layout_marginLeft="10dp" android:layout_marginRight="10dp"
-    android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
+    android:layout_marginTop="5dp" android:layout_marginBottom="5dp"
     android:background="@drawable/bg_row"
     android:foreground="?android:attr/selectableItemBackground"
     android:paddingLeft="12dp" android:paddingRight="12dp"
-    android:paddingTop="10dp" android:paddingBottom="10dp">
+    android:paddingTop="11dp" android:paddingBottom="11dp">
 
     <ImageView
         android:id="@+id/rowArt"
-        android:layout_width="52dp" android:layout_height="52dp"
+        android:layout_width="56dp" android:layout_height="56dp"
         android:scaleType="centerCrop"
         android:contentDescription="@string/album_art"/>
 
