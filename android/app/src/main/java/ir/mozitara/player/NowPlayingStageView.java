@@ -37,6 +37,8 @@ public final class NowPlayingStageView extends View {
 
     private final float[] bands = new float[BANDS];
     private final float[] target = new float[BANDS];
+    private final AdaptiveMusicEngine adaptive = new AdaptiveMusicEngine();
+    private AdaptiveMusicEngine.State adaptiveState = new AdaptiveMusicEngine.State();
     private long lastFftMs;
     private long lastNs;
     private float time, energy = 0.14f, angle, armT, bass;
@@ -99,6 +101,7 @@ public final class NowPlayingStageView extends View {
     public void setSpectrum(byte[] fft) {
         if (fft == null || fft.length < 8) return;
         VisualizerView.fftToBands(fft, target);
+        adaptive.onFft(fft);
         lastFftMs = System.currentTimeMillis();
         postInvalidateOnAnimation();
     }
@@ -163,17 +166,29 @@ public final class NowPlayingStageView extends View {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         time += dt;
-        energy += ((playing ? 1f : 0.12f) - energy) * Math.min(1f, dt * 4f);
+        adaptiveState = adaptive.update(dt, playing);
+        float energyTarget = adaptiveState.hasSignal
+                ? 0.16f + adaptiveState.energy * 0.84f : (playing ? 1f : 0.12f);
+        energy += (energyTarget - energy) * Math.min(1f, dt * 4f);
         boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
         float rise = 1f - (float) Math.exp(-dt * 20f), fall = 1f - (float) Math.exp(-dt * 7f);
         float sum = 0;
         for (int i = 0; i < BANDS; i++) {
             float t = real ? target[i] : synthetic(i) * energy;
+            if (real) {
+                float bandGain = i < 5 ? 0.94f + adaptiveState.bass * 0.10f
+                        : (i >= 18 ? 0.96f + adaptiveState.treble * 0.08f : 1f);
+                t = Math.min(1f, t * bandGain * (1f + adaptiveState.beatPulse * 0.06f));
+            }
             bands[i] += (t - bands[i]) * (t > bands[i] ? rise : fall);
             if (i < 4) sum += bands[i];
         }
-        bass = Math.min(1f, sum / 4f);
-        if (playing) angle = (angle + dt * 90f) % 360f;
+        bass = adaptiveState.hasSignal ? adaptiveState.bass : Math.min(1f, sum / 4f);
+        if (playing) {
+            float tempoMotion = adaptiveState.bpmConfidence > 0.25f
+                    ? (adaptiveState.bpm - 120f) * 0.10f : 0f;
+            angle = (angle + dt * (90f + tempoMotion)) % 360f;
+        }
         armT += ((playing ? 1f : 0f) - armT) * Math.min(1f, dt * 3.2f);
     }
 
@@ -199,16 +214,34 @@ public final class NowPlayingStageView extends View {
             case M_ULTRA: drawUltra(c, w, h); break;
             default: drawBackdrop(c, w, h); drawPulse(c, w); break;
         }
+        drawAdaptiveParticles(c, w, h);
 
         if (playing || energy > 0.135f || Math.abs((playing ? 1f : 0f) - armT) > 0.004f) {
             postInvalidateOnAnimation();
         }
     }
 
+    private void drawAdaptiveParticles(Canvas c, int w, int h) {
+        float intensity = adaptiveState.particleIntensity;
+        if (!playing || intensity < 0.12f) return;
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 12; i++) {
+            float phase = time * (0.10f + (i % 4) * 0.025f) + i * 1.71f;
+            float x = w * (0.08f + 0.84f * (0.5f + 0.5f * (float) Math.sin(phase)));
+            float y = h * (0.12f + 0.72f * (0.5f + 0.5f * (float) Math.sin(phase * 0.73f + i)));
+            float pulse = 0.5f + 0.5f * (float) Math.sin(phase * 1.8f);
+            int a = (int) (4f + 22f * intensity * pulse);
+            p.setColor(alpha(primary, a));
+            float radius = dp(0.7f + 1.2f * intensity * pulse);
+            c.drawCircle(x, y, radius, p);
+        }
+    }
+
     private void drawBackdrop(Canvas c, int w, int h) {
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) (150 + 105 * bass * energy));
+        p.setAlpha((int) (125 + 105 * bass * energy + 25 * adaptiveState.beatPulse));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
         p.setAlpha(255);
@@ -233,7 +266,7 @@ public final class NowPlayingStageView extends View {
         float cy = regionTop + (regionBottom - regionTop) * 0.52f;
         float r = Math.min(w * 0.30f, (regionBottom - regionTop) * 0.46f);
         float cx = w / 2f;
-        float breathe = 1f + 0.012f * bass * energy;
+        float breathe = 1f + 0.012f * bass * energy + 0.006f * adaptiveState.beatPulse;
         float rr = r * breathe;
 
         p.setStyle(Paint.Style.FILL);
@@ -241,7 +274,8 @@ public final class NowPlayingStageView extends View {
         c.drawCircle(cx, cy, rr + dp(8), p);
         useArt(rc(cx - rr, cy - rr, cx + rr, cy + rr));
         c.drawCircle(cx, cy, rr, artPaint);
-        glowRing(c, cx, cy, rr + dp(8), 2.6f, primary, 5, (int) (70 + 60 * bass));
+        glowRing(c, cx, cy, rr + dp(8), 2.6f, primary, 5,
+                (int) (70 + 60 * bass + 24 * adaptiveState.beatPulse));
 
         // mirrored bars either side of the circle
         float left = dp(12), inner = cx - rr - dp(26);
@@ -277,7 +311,7 @@ public final class NowPlayingStageView extends View {
         p.setStyle(Paint.Style.STROKE);
         for (int k = 4; k >= 1; k--) {
             p.setStrokeWidth(k * dp(4f));
-            p.setColor(alpha(primary, (int) ((30 + 40 * bass) / k)));
+            p.setColor(alpha(primary, (int) ((30 + 40 * bass + 18 * adaptiveState.beatPulse) / k)));
             c.drawRoundRect(rect, rad, rad, p);
         }
         useArt(rect);
@@ -396,7 +430,8 @@ public final class NowPlayingStageView extends View {
     // --- 3: full-bleed art with a slow push-in, moody scrims
     private void drawMoon(Canvas c, int w, int h) {
         rect.set(0, 0, w, h);
-        float s = 1f + 0.035f * energy * (0.5f + 0.5f * (float) Math.sin(time * 0.35f));
+        float s = 1f + (0.025f + 0.018f * adaptiveState.motionIntensity) * energy
+                * (0.5f + 0.5f * (float) Math.sin(time * 0.35f + adaptiveState.beatPulse));
         c.save();
         c.scale(s, s, w / 2f, h * 0.35f);
         useArt(rect);
@@ -441,7 +476,7 @@ public final class NowPlayingStageView extends View {
         path.lineTo(cx, apex);
         path.close();
 
-        float pulse = 0.55f + 0.45f * bass * energy;
+        float pulse = 0.50f + 0.36f * bass * energy + 0.14f * adaptiveState.beatPulse;
         p.setStyle(Paint.Style.FILL);
         p.setColor(alpha(primary, (int) (22 + 26 * pulse)));
         c.drawPath(path, p);
@@ -486,7 +521,7 @@ public final class NowPlayingStageView extends View {
         p.setColor(0x44000000);
         c.drawRect(rect, p);
         p.setShader(mistLeft);
-        p.setAlpha((int) (170 + 85 * bass * energy));
+        p.setAlpha((int) (145 + 85 * bass * energy + 25 * adaptiveState.beatPulse));
         c.drawRect(rect, p);
         p.setShader(mistRight);
         p.setAlpha(255);
