@@ -235,6 +235,7 @@ public class NowPlayingActivity extends Activity {
         artFrame.setPadding(pad, pad, pad, pad);
         android.view.ViewGroup.LayoutParams fp = artFrame.getLayoutParams();
         fp.height = Util.dp(this, height);
+        fp.width = roundArtwork ? Util.dp(this, 300) : android.view.ViewGroup.LayoutParams.MATCH_PARENT;
         artFrame.setLayoutParams(fp);
         android.view.ViewGroup.LayoutParams ap = npArt.getLayoutParams();
         ap.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
