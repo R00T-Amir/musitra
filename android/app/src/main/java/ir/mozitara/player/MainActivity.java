@@ -90,13 +90,14 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
         list = findViewById(android.R.id.list);
-        chips = findViewById(R.id.chips);
-        HorizontalScrollView chipsScroll = findViewById(R.id.chipsScroll);
-        txtTitle = findViewById(R.id.txtTitle);
+        View header = LayoutInflater.from(this).inflate(R.layout.view_main_header, list, false);
+        list.addHeaderView(header, null, false);
+        chips = header.findViewById(R.id.chips);
+        txtTitle = header.findViewById(R.id.txtTitle);
         txtEmpty = findViewById(R.id.txtEmpty);
-        txtSearch = findViewById(R.id.txtSearch);
-        btnBack = findViewById(R.id.btnBack);
-        btnTopAction = findViewById(R.id.btnTopAction);
+        txtSearch = header.findViewById(R.id.txtSearch);
+        btnBack = header.findViewById(R.id.btnBack);
+        btnTopAction = header.findViewById(R.id.btnTopAction);
         mini = findViewById(R.id.mini);
         miniProgress = findViewById(R.id.miniProgress);
         miniArt = findViewById(R.id.miniArt);
@@ -106,12 +107,12 @@ public class MainActivity extends Activity {
         navLibrary = findViewById(R.id.navLibrary);
         navSearch = findViewById(R.id.navSearch);
         navSettings = findViewById(R.id.navSettings);
-        homeHero = findViewById(R.id.homeHero);
-        homeSection = findViewById(R.id.homeSection);
-        homeFeed = findViewById(R.id.homeFeed);
-        recentCards = findViewById(R.id.recentCards);
-        playlistCards = findViewById(R.id.playlistCards);
-        heroScan = findViewById(R.id.heroScan);
+        homeHero = header.findViewById(R.id.homeHero);
+        homeSection = header.findViewById(R.id.homeSection);
+        homeFeed = header.findViewById(R.id.homeFeed);
+        recentCards = header.findViewById(R.id.recentCards);
+        playlistCards = header.findViewById(R.id.playlistCards);
+        heroScan = header.findViewById(R.id.heroScan);
         heroScan.setOnClickListener(v -> refresh());
 
         btnBack.setOnClickListener(v -> { if (!stack.isEmpty()) { stack.pop(); render(); } });
@@ -129,8 +130,15 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable s) { render(); }
         });
 
-        list.setOnItemClickListener((p, v, pos, id) -> onItemClick(pos));
-        list.setOnItemLongClickListener((p, v, pos, id) -> { onItemLong(pos); return true; });
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            int row = pos - list.getHeaderViewsCount();
+            if (row >= 0) onItemClick(row);
+        });
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            int row = pos - list.getHeaderViewsCount();
+            if (row >= 0) { onItemLong(row); return true; }
+            return false;
+        });
 
         buildChips();
         switchTab(0);
@@ -366,7 +374,7 @@ public class MainActivity extends Activity {
             curSongs = MusicLibrary.byIds(p == null ? new ArrayList<>() : p.ids);
             list.setAdapter(new SongAdapter(curSongs, false));
         }
-        empty(list.getCount() == 0);
+        empty(list.getAdapter() == null || list.getAdapter().getCount() <= list.getHeaderViewsCount());
     }
 
     private List<MusicLibrary.Group> albumGroups() {
@@ -455,6 +463,7 @@ public class MainActivity extends Activity {
     /* ---------- item interactions ---------- */
 
     private void onItemClick(int pos) {
+        if (pos < 0 || list.getAdapter() == null || pos >= list.getAdapter().getCount() - list.getHeaderViewsCount()) return;
         if (tab == 2) {
             switch (pos) {
                 case 0: {
