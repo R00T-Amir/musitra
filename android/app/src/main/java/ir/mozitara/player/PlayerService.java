@@ -143,6 +143,9 @@ public class PlayerService extends Service {
         Util.registerLocal(this, noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         session = new MediaSession(this, "Musitra");
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        session.setSessionActivity(PendingIntent.getActivity(this, 4,
+                new Intent(this, NowPlayingActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { playPause(); }
             @Override public void onPause() { playPause(); }
