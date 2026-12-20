@@ -171,14 +171,14 @@ public final class NowPlayingStageView extends View {
                 ? 0.16f + adaptiveState.energy * 0.84f : (playing ? 1f : 0.12f);
         energy += (energyTarget - energy) * Math.min(1f, dt * 4f);
         boolean real = playing && (System.currentTimeMillis() - lastFftMs) < 500;
-        float rise = 1f - (float) Math.exp(-dt * 20f), fall = 1f - (float) Math.exp(-dt * 7f);
+        float rise = 1f - (float) Math.exp(-dt * 25f), fall = 1f - (float) Math.exp(-dt * 6.2f);
         float sum = 0;
         for (int i = 0; i < BANDS; i++) {
             float t = real ? target[i] : synthetic(i) * energy;
             if (real) {
-                float bandGain = i < 5 ? 0.94f + adaptiveState.bass * 0.10f
-                        : (i >= 18 ? 0.96f + adaptiveState.treble * 0.08f : 1f);
-                t = Math.min(1f, t * bandGain * (1f + adaptiveState.beatPulse * 0.06f));
+                float bandGain = i < 5 ? 1.08f + adaptiveState.bass * 0.18f
+                        : (i >= 18 ? 1.06f + adaptiveState.treble * 0.16f : 1.04f + adaptiveState.mids * 0.08f);
+                t = Math.min(1f, t * bandGain * (1f + adaptiveState.beatPulse * 0.16f));
             }
             bands[i] += (t - bands[i]) * (t > bands[i] ? rise : fall);
             if (i < 4) sum += bands[i];
@@ -226,36 +226,36 @@ public final class NowPlayingStageView extends View {
         if (!playing || !adaptiveState.hasSignal || intensity < 0.12f) return;
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 18; i++) {
             float phase = time * (0.10f + (i % 4) * 0.025f) + i * 1.71f;
             float x = w * (0.08f + 0.84f * (0.5f + 0.5f * (float) Math.sin(phase)));
             float y = h * (0.12f + 0.72f * (0.5f + 0.5f * (float) Math.sin(phase * 0.73f + i)));
             float pulse = 0.5f + 0.5f * (float) Math.sin(phase * 1.8f);
-            int a = (int) (4f + 22f * intensity * pulse);
+            int a = (int) (8f + 34f * intensity * pulse);
             p.setColor(alpha(primary, a));
-            float radius = dp(0.7f + 1.2f * intensity * pulse);
+            float radius = dp(0.9f + 1.7f * intensity * pulse);
             c.drawCircle(x, y, radius, p);
         }
     }
 
     private float redShadowWave() {
         // A slow organic breathing layer keeps the red atmosphere alive between detected beats.
-        return 0.5f + 0.5f * (float) Math.sin(time * 1.65f
-                + bass * 2.4f + adaptiveState.energy * 1.3f);
+        return 0.5f + 0.5f * (float) Math.sin(time * 2.05f
+                + bass * 3.0f + adaptiveState.energy * 1.7f + adaptiveState.beatPulse * 1.2f);
     }
 
     private void drawBackdrop(Canvas c, int w, int h) {
         float wave = redShadowWave();
-        float redDrive = 0.48f * adaptiveState.glowIntensity
-                + 0.30f * adaptiveState.beatPulse
-                + 0.22f * wave;
+        float redDrive = 0.52f * adaptiveState.glowIntensity
+                + 0.38f * adaptiveState.beatPulse
+                + 0.30f * wave;
         p.setStyle(Paint.Style.FILL);
         p.setShader(bloom);
-        p.setAlpha((int) Math.max(0f, Math.min(255f, 72f + 183f * redDrive)));
+        p.setAlpha((int) Math.max(0f, Math.min(255f, 92f + 163f * redDrive)));
         c.drawRect(0, 0, w, h, p);
         p.setShader(edgeGlow);
-        float edgeDrive = 0.45f * bass + 0.35f * adaptiveState.beatPulse + 0.20f * wave;
-        p.setAlpha((int) (95f + 150f * edgeDrive));
+        float edgeDrive = 0.48f * bass + 0.42f * adaptiveState.beatPulse + 0.26f * wave;
+        p.setAlpha((int) Math.min(255f, 112f + 158f * edgeDrive));
         c.drawRect(0, h * 0.78f, w, h, p);
         p.setShader(null);
     }

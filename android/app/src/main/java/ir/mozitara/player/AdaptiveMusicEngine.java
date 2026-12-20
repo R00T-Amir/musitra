@@ -61,15 +61,15 @@ final class AdaptiveMusicEngine {
         rawBass = bass;
         rawMids = mids;
         rawTreble = treble;
-        rawEnergy = clamp((float) Math.sqrt(square / BANDS) * 1.65f);
+        rawEnergy = clamp((float) Math.sqrt(square / BANDS) * 2.05f);
         flux /= BANDS;
         lastFrameMs = android.os.SystemClock.elapsedRealtime();
 
         // Adaptive onset threshold: a slow local average rejects steady-state noise.
         fluxAverage += (flux - fluxAverage) * 0.075f;
-        float threshold = Math.max(0.018f, fluxAverage * 1.75f + 0.006f);
-        if (hasPrevious && flux > threshold && lastFrameMs - lastBeatMs > 240L) {
-            detectBeat(lastFrameMs, clamp((flux - threshold) * 5.5f + 0.28f));
+        float threshold = Math.max(0.012f, fluxAverage * 1.42f + 0.004f);
+        if (hasPrevious && flux > threshold && lastFrameMs - lastBeatMs > 190L) {
+            detectBeat(lastFrameMs, clamp((flux - threshold) * 7.0f + 0.34f));
         }
         hasPrevious = true;
     }
@@ -83,25 +83,25 @@ final class AdaptiveMusicEngine {
         float midsTarget = state.hasSignal ? rawMids : 0.12f;
         float trebleTarget = state.hasSignal ? rawTreble : 0.12f;
         float energyTarget = state.hasSignal ? rawEnergy : (playing ? 0.20f : 0.10f);
-        float smoothing = 1f - (float) Math.exp(-dt * 5.5f);
+        float smoothing = 1f - (float) Math.exp(-dt * 8.0f);
 
         state.bass += (bassTarget - state.bass) * smoothing;
         state.mids += (midsTarget - state.mids) * smoothing;
         state.treble += (trebleTarget - state.treble) * smoothing;
         state.energy += (energyTarget - state.energy) * smoothing;
-        rawBeatPulse *= (float) Math.exp(-dt * 5.2f);
+        rawBeatPulse *= (float) Math.exp(-dt * 4.0f);
         state.beatPulse += (rawBeatPulse - state.beatPulse) * Math.min(1f, dt * 18f);
 
         state.bpm = estimatedBpm;
         state.bpmConfidence = bpmConfidence;
-        state.glowIntensity = clamp(0.22f + state.bass * 0.42f
-                + state.energy * 0.24f + state.beatPulse * 0.20f);
-        state.particleIntensity = clamp(0.10f + state.treble * 0.42f
-                + state.energy * 0.34f + state.beatPulse * 0.14f);
-        state.motionIntensity = clamp(0.14f + state.energy * 0.42f + state.mids * 0.06f
-                + state.beatPulse * 0.30f + (state.bpmConfidence * 0.08f));
-        state.visualizerGain = 0.92f + state.bass * 0.12f
-                + state.treble * 0.08f + state.beatPulse * 0.08f;
+        state.glowIntensity = clamp(0.16f + state.bass * 0.54f
+                + state.energy * 0.30f + state.beatPulse * 0.30f);
+        state.particleIntensity = clamp(0.12f + state.treble * 0.50f
+                + state.energy * 0.40f + state.beatPulse * 0.22f);
+        state.motionIntensity = clamp(0.16f + state.energy * 0.50f + state.mids * 0.10f
+                + state.beatPulse * 0.38f + (state.bpmConfidence * 0.10f));
+        state.visualizerGain = 1.02f + state.bass * 0.20f
+                + state.treble * 0.14f + state.beatPulse * 0.16f;
         return state;
     }
 
