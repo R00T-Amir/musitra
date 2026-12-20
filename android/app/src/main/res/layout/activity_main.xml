@@ -38,6 +38,25 @@
     <HorizontalScrollView android:id="@+id/chipsScroll" android:layout_width="match_parent" android:layout_height="48dp" android:scrollbars="none" android:paddingLeft="14dp" android:paddingRight="14dp">
         <LinearLayout android:id="@+id/chips" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal"/>
     </HorizontalScrollView>
+    <LinearLayout android:id="@+id/homeFeed" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingTop="10dp" android:paddingBottom="4dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="18dp"
+            android:text="RECENTLY PLAYED" android:textColor="?attr/mzTextSub" android:textSize="10sp"
+            android:textStyle="bold" android:letterSpacing="0.16"/>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="124dp"
+            android:scrollbars="none" android:paddingLeft="14dp" android:paddingRight="14dp">
+            <LinearLayout android:id="@+id/recentCards" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical"/>
+        </HorizontalScrollView>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginLeft="18dp"
+            android:layout_marginTop="8dp" android:text="YOUR PLAYLISTS" android:textColor="?attr/mzTextSub"
+            android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.16"/>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="116dp"
+            android:scrollbars="none" android:paddingLeft="14dp" android:paddingRight="14dp">
+            <LinearLayout android:id="@+id/playlistCards" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical"/>
+        </HorizontalScrollView>
+    </LinearLayout>
     <EditText android:id="@+id/txtSearch" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="?attr/mzSurface" android:paddingLeft="16dp" android:paddingRight="16dp" android:hint="@string/search" android:textColor="?attr/mzTextMain" android:textColorHint="?attr/mzTextSub" android:inputType="text" android:maxLines="1" android:visibility="gone"/>
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <ListView android:id="@android:id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:paddingTop="8dp" android:paddingBottom="10dp" android:clipToPadding="false"/>
