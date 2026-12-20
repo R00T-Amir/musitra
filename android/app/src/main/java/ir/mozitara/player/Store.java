@@ -188,7 +188,9 @@ public final class Store {
     public static synchronized PList createPlaylist(Context c, String name) {
         load(c);
         PList p = new PList();
-        p.id = System.currentTimeMillis();
+        long nextId = System.currentTimeMillis();
+        while (playlist(c, nextId) != null) nextId++;
+        p.id = nextId;
         p.name = name == null || name.trim().isEmpty() ? "Playlist " + (PLAYLISTS.size() + 1) : name.trim();
         PLAYLISTS.add(p);
         save(c);
@@ -206,10 +208,13 @@ public final class Store {
         return null;
     }
 
-    public static synchronized void addToPlaylist(Context c, long pid, long songId) {
+    public static synchronized boolean addToPlaylist(Context c, long pid, long songId) {
         load(c);
         PList p = playlist(c, pid);
-        if (p != null && !p.ids.contains(songId)) { p.ids.add(songId); save(c); }
+        if (p == null || p.ids.contains(songId)) return false;
+        p.ids.add(songId);
+        save(c);
+        return true;
     }
 
     public static synchronized void removeFromPlaylist(Context c, long pid, long songId) {
