@@ -48,6 +48,7 @@ public class NowPlayingActivity extends Activity {
     private BroadcastReceiver rx;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long lastAlbumId = -1;
+    private long lastSongId = -1;
     private ObjectAnimator vinylAnimator;
     private ValueAnimator glowAnimator;
     private int currentMode = -1;
@@ -55,8 +56,8 @@ public class NowPlayingActivity extends Activity {
 
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            bindTime();
-            ui.postDelayed(this, 400);
+            bindAll();
+            ui.postDelayed(this, 500);
         }
     };
 
@@ -138,10 +139,18 @@ public class NowPlayingActivity extends Activity {
 
     private void bindAll() {
         PlayerService.State st = PlayerService.state();
-        if (!st.hasQueue()) { finish(); return; }
+        if (!st.hasQueue()) {
+            npTitle.setText("Choose a track");
+            npArtist.setText("Your music library is waiting");
+            npArt.setImageResource(R.drawable.mz_default_art);
+            btnPlay.setEnabled(false);
+            return;
+        }
+        btnPlay.setEnabled(true);
         MusicLibrary.Song song = st.song();
-        npTitle.setText(song == null ? "" : song.title);
-        npArtist.setText(song == null ? "" : song.artist + " — " + song.album);
+        if (song == null) song = MusicLibrary.byId(st.songId());
+        npTitle.setText(song == null ? "Loading track…" : song.title);
+        npArtist.setText(song == null ? "" : song.artist + " • " + song.album);
         npMode.setText(modeText(st));
         npSeek.setMax(Math.max(1, st.duration));
         bindTime();
@@ -158,9 +167,12 @@ public class NowPlayingActivity extends Activity {
             btnRepeat.setImageResource(st.repeat == 1 ? R.drawable.ic_repeat : R.drawable.ic_repeat_one);
             btnRepeat.setColorFilter(color(R.attr.mzPrimary));
         }
-        if (st.albumId() != lastAlbumId) {
+        if (st.songId() != lastSongId) {
+            lastSongId = st.songId();
             lastAlbumId = st.albumId();
-            Bitmap bm = lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null;
+            MusicLibrary.Song current = st.song();
+            Bitmap bm = current != null ? MusicLibrary.artForSong(this, current, 900)
+                    : (lastAlbumId > 0 ? MusicLibrary.art(this, lastAlbumId, 900) : null);
             npArt.setImageBitmap(bm != null ? bm : android.graphics.BitmapFactory.decodeResource(
                     getResources(), R.drawable.mz_default_art));
         }
@@ -196,19 +208,15 @@ public class NowPlayingActivity extends Activity {
         visualizer.setColor(color(R.attr.mzPrimary));
         secondaryActions.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
         npMode.setVisibility(mode == 6 ? View.GONE : View.VISIBLE);
-        npArt.setScaleType((mode == 5 || mode == 1) ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-        artFrame.setBackgroundResource(mode == 7 ? R.drawable.bg_round_play : R.drawable.bg_row);
-        artFrame.setElevation(Util.dp(this, mode == 7 ? 22 : mode == 6 ? 2 : 10));
-        if (mode == 1) artFrame.getLayoutParams().height = Util.dp(this, 300);
-        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 168);
-        else artFrame.getLayoutParams().height = Util.dp(this, mode == 5 ? 280 : 236);
+        npArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artFrame.setBackgroundResource(R.drawable.bg_card);
+        artFrame.setElevation(Util.dp(this, mode == 7 ? 12 : 4));
+        if (mode == 1 || mode == 5) artFrame.getLayoutParams().height = Util.dp(this, 320);
+        else if (mode == 6) artFrame.getLayoutParams().height = Util.dp(this, 240);
+        else artFrame.getLayoutParams().height = Util.dp(this, 300);
         artFrame.requestLayout();
-        if (mode == 4) {
-            npArt.setClipToOutline(true);
-            npArt.setBackgroundResource(R.drawable.bg_round_play);
-        } else {
-            npArt.setRotation(0f);
-        }
+        npArt.setRotation(0f);
+        npArt.setClipToOutline(true);
         updateVinyl(PlayerService.state().playing);
         if (mode == 7) startGlow(); else stopGlow();
         if (mode == 2 || mode == 8) startVisualizer(); else stopVisualizer();
@@ -217,6 +225,7 @@ public class NowPlayingActivity extends Activity {
     private void updateVinyl(boolean playing) {
         if (currentMode != 4) {
             if (vinylAnimator != null) vinylAnimator.cancel();
+            npArt.setRotation(0f);
             return;
         }
         if (playing && (vinylAnimator == null || !vinylAnimator.isRunning())) {

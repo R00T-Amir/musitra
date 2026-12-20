@@ -2,12 +2,12 @@
 <resources>
     <!-- Ultras Red — dark -->
     <style name="Theme.Mozitara.Ultras" parent="android:Theme.Material.NoActionBar">
-        <item name="mzBg">#121114</item>
-        <item name="mzSurface">#1C1A1E</item>
-        <item name="mzPrimary">#E0102C</item>
+        <item name="mzBg">#0B0B0D</item>
+        <item name="mzSurface">#17171B</item>
+        <item name="mzPrimary">#F0143D</item>
         <item name="mzTextMain">#F5F2F3</item>
         <item name="mzTextSub">#9B9AA0</item>
-        <item name="mzDivider">#26242A</item>
+        <item name="mzDivider">#29292F</item>
         <item name="mzChipOn">#E0102C</item>
         <item name="mzChipOff">#9B9AA0</item>
         <item name="android:windowBackground">#121114</item>
